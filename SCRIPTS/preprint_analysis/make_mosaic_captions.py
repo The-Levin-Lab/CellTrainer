@@ -95,6 +95,14 @@ def _facts_dff_pooled(payload, fill, spec):
         f"Responders pooled across {n_ch} channel(s) "
         f"({fill['n_total']} of {n_all} cells imaged were responders).",
     ]
+    resp_params = load_analysis_cache(fill["exp_name"], "responders")["data"]["params"]
+    if resp_params.get("cadence_match"):
+        facts.append(
+            "Responder calls are cadence-matched: each pulse of trains 2–3, and "
+            "each pseudo-stimulus of the threshold null in the fast-sampled "
+            "stretch, is measured on the frame pattern of the matching train-1 "
+            "pulse."
+        )
     if payload.get("stim_aligned"):
         facts.append(
             f"{len(payload['spans'])} stimulus pulses shaded "
@@ -433,9 +441,10 @@ FACTS_BY_SPEC = {
 OVERVIEWS = {
     "c2c12_chambers_dff_stack": (
         "C2C12 chamber stack: the three per-channel dF/F₀ trace panels "
-        "(relabelled Chamber A/B/C) over the pooled responder mean. Panels "
-        "A–C share one x- and y-scale; the pooled panel D has its own "
-        "zoomed y-range."),
+        "(relabelled Chamber A/B/C, together panel B) over the pooled "
+        "responder mean (panel C). The chamber panels share one x- and "
+        "y-scale; the pooled panel has its own zoomed y-range. Preprint "
+        "panel A (schematic) is not generated here."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
         "row; the single-cell response violins and per-replicate train means "
@@ -592,6 +601,9 @@ def build_caption(name, experiments):
             notes.append("legend hidden.")
         if hide_tk is True or (isinstance(hide_tk, list) and mkey in hide_tk):
             notes.append("axis ticks/tick-labels hidden.")
+        if mkey in m.get("hide_panel_letters", []):
+            notes.append(f"no letter drawn; covered by the {panel_letter(m, mkey)} "
+                         "above.")
         for nt in notes:
             lines.append(f"  · (mosaic) {nt}")
         lines.append("")

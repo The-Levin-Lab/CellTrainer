@@ -28,6 +28,8 @@ mosaics are unchanged):
   mosaic keys unless ``panel_letters`` says otherwise.
 * ``panel_letters`` — ``{mosaic_key: letter}`` overriding the printed letter,
   e.g. to match a preprint figure whose first panels are not generated here.
+* ``hide_panel_letters`` — list of mosaic keys whose letter is not drawn; the
+  letter still keys the caption (e.g. one letter over several stacked panels).
 * ``panel_label_x`` — ``{mosaic_key: x}`` overriding the axes-fraction x of that
   cell's panel letter (default ``PLOT_PARAMS["panel_label_x"]`` = -0.12; a less
   negative value nudges the letter rightward, e.g. for right-column panels).
@@ -102,8 +104,10 @@ MOSAICS = {
         "figsize": (PLOT_PARAMS["width_full"], 9.0),
         # Pooled-responder panel (d) a touch taller; chamber traces shorter
         "gridspec_kw": {"height_ratios": [1.0, 1.0, 1.0, 1.4]},
-        # The chamber titles label panels A–C
-        "panel_labels": False,
+        # Preprint Fig 5: A is the schematic; one B covers the three chamber
+        # panels, C is the pooled responder mean
+        "panel_letters": {"a": "B", "b": "B", "c": "B", "d": "C"},
+        "hide_panel_letters": ["b", "c"],
         "titles": {"a": "Chamber A", "b": "Chamber B", "c": "Chamber C"},
         "legend_loc": {"a": "upper left", "b": "upper left", "c": "upper left"},
         "share_xlim": True,
@@ -421,7 +425,7 @@ def build_mosaic(name, exp_name):
         if hide_tk is True or mkey in (hide_tk or []):
             axd[mkey].set_xticks([])
             axd[mkey].set_yticks([])
-        if m.get("panel_labels", True):
+        if m.get("panel_labels", True) and mkey not in m.get("hide_panel_letters", []):
             px = m.get("panel_label_x", {}).get(mkey)
             params = ({**PLOT_PARAMS, "panel_label_x": px} if px is not None
                       else PLOT_PARAMS)

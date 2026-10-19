@@ -15,6 +15,8 @@ from common.baseline_window import (
 from common.cadence import (
     acquisition_grid,
     cadence_matched_responses,
+    delta_on_columns,
+    fast_sampled,
     train1_matched_columns,
 )
 
@@ -90,3 +92,23 @@ def test_train1_equals_full_matrix(sparse_until_step):
         # Uniform cadence: nothing is thinned, every pulse matches the pipeline
         assert np.array_equal(per_stim["height"], heights)
         assert np.array_equal(per_stim["width"], widths)
+
+
+def test_fast_sampled_marks_dense_train():
+    mins, _, stim_cols, _ = _recording(sparse_until_step=240)
+    grid = acquisition_grid(mins)
+    fast = [fast_sampled(grid, sc, WINDOW, n_pre=N_PRE) for sc in stim_cols]
+    assert fast == [False] * K + [True] * K
+
+
+def test_delta_on_columns_equals_cadence_heights():
+    mins, _, stim_cols, values = _recording(sparse_until_step=240)
+    grid = acquisition_grid(mins)
+    per_stim, _ = cadence_matched_responses(
+        values, mins, stim_cols, WINDOW, int(np.min(np.diff(stim_cols))),
+        n_pre=N_PRE, n_per_train=K,
+    )
+    for i, sc in enumerate(stim_cols):
+        keep = train1_matched_columns(grid, mins, stim_cols, i, n_per_train=K)
+        heights = delta_on_columns(values, keep, sc, "increase", WINDOW, n_pre=N_PRE)
+        assert np.array_equal(heights, per_stim["height"][i])

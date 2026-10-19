@@ -11,6 +11,12 @@ stimulus matches a frame offset around the same pulse of train 1 (pulse k of
 every train copies train-1 pulse k). The pipeline's frame-count measurement
 then runs on that thinned matrix. Train 1 keeps all its frames, so its values
 equal the pipeline's.
+
+Responder calls (``common/responders.py``) use the same thinning for
+experiments that set ``cadence_match``, real pulses and pseudo-stimulus null
+alike: a stimulus whose baseline and response window lie in the fast-sampled
+stretch (``fast_sampled``) is measured on the matching train-1 frame pattern,
+and one in the slow stretch keeps its own frames, as train 1 does.
 """
 
 import numpy as np
@@ -47,9 +53,35 @@ def train1_matched_columns(grid, mins, stim_cols, i, *,
     minutes of train-1 pulse ``i % n_per_train``. Pulse ``i`` keeps the frames
     at those same grid offsets from its own stimulus column.
     """
-    sc1 = stim_cols[i % n_per_train]
-    template = grid[np.abs(mins - mins[sc1]) <= span_min] - grid[sc1]
-    return np.flatnonzero(np.isin(grid - grid[stim_cols[i]], template))
+    template = train1_template(grid, mins, stim_cols[i % n_per_train], span_min=span_min)
+    return matched_columns(grid, stim_cols[i], template)
+
+
+def train1_template(grid, mins, sc1, *, span_min=CADENCE_MATCH["template_span_min"]):
+    """Grid offsets from stimulus column ``sc1`` of the frames within
+    ``span_min`` minutes of it."""
+    return grid[np.abs(mins - mins[sc1]) <= span_min] - grid[sc1]
+
+
+def matched_columns(grid, col, template):
+    """Columns whose grid offset from column ``col`` is in ``template``."""
+    return np.flatnonzero(np.isin(grid - grid[col], template))
+
+
+def fast_sampled(grid, col, window, *, n_pre=PRESTIM_BASELINE_FRAMES):
+    """True when the pre-stim baseline and response window of a stimulus at
+    column ``col`` were acquired at every grid step (no skipped frames)."""
+    return bool(np.all(np.diff(grid[max(0, col - n_pre):col + window[1]]) == 1))
+
+
+def delta_on_columns(values, keep, col, direction, window, *,
+                     n_pre=PRESTIM_BASELINE_FRAMES):
+    """Per-cell response height at stimulus column ``col``, measured on the
+    columns ``keep`` alone (``col`` must be one of them)."""
+    j = int(np.searchsorted(keep, col))
+    sub = values[:, keep]
+    base = prestim_baseline_values(sub, j, n_pre=n_pre)
+    return per_cell_response_delta_with_baseline(sub, j, direction, window, base)
 
 
 def cadence_matched_responses(values, mins, stim_cols, window, cap_cols, *,

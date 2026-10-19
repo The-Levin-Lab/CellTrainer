@@ -68,7 +68,8 @@ LEARNING_STIMS_PER_TRAIN = 5  # Each DMSO train is 5 pulses (3 trains/expt).
 
 
 # =============================================================================
-# Cadence matching (frame-rate correction, used by analyze_train_dynamics.py)
+# Cadence matching (frame-rate correction, used by analyze_train_dynamics.py
+# and by the responder calls of experiments that set "cadence_match")
 # =============================================================================
 # C2C12 frames arrive at mixed ~21 s / ~42 s gaps until minute ~89, then at a
 # steady ~21 s, so train 1 is sampled more sparsely than trains 2-3. Before
@@ -132,6 +133,10 @@ EXPERIMENTS = {
         # via timestamps: C2C12 runs ~6x slower than PC3, so a fixed frame
         # window would cover a different physical duration in each.
         "response_window_minutes": (0.5, 5.0),
+        # Frames come at mixed ~21/42 s gaps until minute ~89, then every
+        # ~21 s: responder calls measure every pulse at train 1's frame
+        # pattern (CADENCE_MATCH above)
+        "cadence_match": True,
         "timestamps": {
             "channel 1": f"{DATA_DIR}/c2c12_dmso_09APR26/timestamps/C2C12 DMSO perfusion 09APR26 channel 1 timestamps.csv",
             "channel 2": f"{DATA_DIR}/c2c12_dmso_09APR26/timestamps/C2C12 DMSO perfusion 09APR26 channel 2 timestamps.csv",
