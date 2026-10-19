@@ -93,6 +93,20 @@ PLOT_PARAMS = {
     "rr_color": "#363fe9",            # blue responder x responder pairs
     # Per-replicate (per-channel) train-mean inset — green ramp dark->light.
     "replicate_greens": ["#1b5e20", "#43a047", "#a5d6a7"],
+
+    # --- train-dynamics figures (cadence-matched train / pulse responses) ---
+    "replicate_dodge": 0.06,          # x offset between replicates' error bars
+    "errorbar_capsize": 3,
+    "errorbar_lw": 1.0,
+    "chance_color": "#888888",        # dashed no-trend / ratio-1 reference line
+    "chance_star_fontsize": 11,
+    "train_colors": ["#9ecae1", "#4292c6", "#08306b"],   # train 1 light -> train 3 dark
+    "train_dodge": 0.07,              # x offset between trains in within-train curves
+    "train_gap": 0.8,                 # extra x spacing between trains in per-pulse plots
+    "rest_color": "#ececec",          # shading of the rest between trains
+    "rest_label_color": "#777777",
+    "profile_lw": 1.6,
+    "profile_markersize": 4,
 }
 
 # Default standalone figure size (single axis at full width).

@@ -55,9 +55,29 @@ PIXELS_PER_UM = 1.801  # 0.555 μm/pixel; converts cell-centre distances to μm
 
 
 # =============================================================================
+# Per-stimulus response measurement
+# =============================================================================
+# Pre-stim baseline window (frames) used for every per-stim Δ
+PRESTIM_BASELINE_FRAMES = 5
+
+
+# =============================================================================
 # Learning-score configuration
 # =============================================================================
 LEARNING_STIMS_PER_TRAIN = 5  # Each DMSO train is 5 pulses (3 trains/expt).
+
+
+# =============================================================================
+# Cadence matching (frame-rate correction, used by analyze_train_dynamics.py)
+# =============================================================================
+# C2C12 frames arrive at mixed ~21 s / ~42 s gaps until minute ~89, then at a
+# steady ~21 s, so train 1 is sampled more sparsely than trains 2-3. Before
+# measuring, each pulse of a later train is thinned to copy the frame pattern
+# around the matching pulse of train 1 (common/cadence.py).
+CADENCE_MATCH = {
+    "fast_frame_s": 30,          # gaps below this set the acquisition grid step (~21 s)
+    "template_span_min": 15.0,   # minutes either side of a train-1 pulse copied as its template
+}
 
 
 # =============================================================================

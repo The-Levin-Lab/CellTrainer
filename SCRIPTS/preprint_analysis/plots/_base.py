@@ -25,6 +25,7 @@ from typing import Callable, Optional, Tuple
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common.io_paths import fig_path, save_fig   
@@ -63,6 +64,23 @@ def draw_stim_spans(ax, spans, label, color, alpha=0.18):
             color=color, alpha=alpha, linewidth=0, zorder=0,
             label=label if idx == 0 else None,
         )
+
+
+def sig_stars(p):
+    """Significance label for a p-value: ``***`` / ``**`` / ``*`` / ``ns``.
+
+    Returns ``"n/a"`` when ``p`` is missing or non-finite (e.g. only one
+    biological replicate, so no replicate-level test was run).
+    """
+    if p is None or not np.isfinite(p):
+        return "n/a"
+    if p < 0.001:
+        return "***"
+    if p < 0.01:
+        return "**"
+    if p < 0.05:
+        return "*"
+    return "ns"
 
 
 def _reserve_bottom(fig, frac):

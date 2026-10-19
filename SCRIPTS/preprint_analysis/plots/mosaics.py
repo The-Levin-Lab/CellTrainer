@@ -23,8 +23,11 @@ mosaics are unchanged):
   the render function drew is removed entirely.
 * ``hide_ticks`` — ``True`` (every cell) or a list of mosaic keys to strip of
   both x- and y-axis tick marks AND tick labels (the axis labels stay).
-* ``panel_labels`` — set ``False`` to suppress the a/b/c… panel letters (e.g.
-  when each panel's title already names it).
+* ``panel_labels`` — set ``False`` to suppress the A/B/C… panel letters (e.g.
+  when each panel's title already names it). Letters are the upper-cased
+  mosaic keys unless ``panel_letters`` says otherwise.
+* ``panel_letters`` — ``{mosaic_key: letter}`` overriding the printed letter,
+  e.g. to match a preprint figure whose first panels are not generated here.
 * ``panel_label_x`` — ``{mosaic_key: x}`` overriding the axes-fraction x of that
   cell's panel letter (default ``PLOT_PARAMS["panel_label_x"]`` = -0.12; a less
   negative value nudges the letter rightward, e.g. for right-column panels).
@@ -39,6 +42,8 @@ mosaics are unchanged):
 * ``experiments`` — list of experiment names this mosaic may build for; for any
   other experiment ``build_mosaic`` raises ``KeyError`` so the driver skips it
   cleanly.
+* ``preprint_fig`` — the preprint figure number this mosaic is; the PNG is then
+  saved as ``Fig<N>_<name>.png`` (see ``mosaic_filename``).
 
 Every mosaic PNG is written to the shared ``<OUT_ROOT>/mosaics/`` folder.
 """
@@ -56,13 +61,13 @@ from style import PLOT_PARAMS, add_panel_label, apply_style
 
 from plots import (   
     average_peak, clustering, correlation_distance, dff, learning_scores,
-    nrk_hardware_log, response_violins, responder_diagnostic,
+    nrk_hardware_log, response_violins, responder_diagnostic, train_dynamics,
 )
 
 _MODULES_BY_NAME = {
     m.NAME: m for m in [
         dff, clustering, average_peak, correlation_distance, response_violins,
-        learning_scores, nrk_hardware_log, responder_diagnostic,
+        learning_scores, nrk_hardware_log, responder_diagnostic, train_dynamics,
     ]
 }
 
@@ -92,11 +97,12 @@ MOSAICS = {
     },
 
     "c2c12_chambers_dff_stack": {
+        "preprint_fig": 5,
         "layout": [["a"], ["b"], ["c"], ["d"]],
         "figsize": (PLOT_PARAMS["width_full"], 9.0),
         # Pooled-responder panel (d) a touch taller; chamber traces shorter
         "gridspec_kw": {"height_ratios": [1.0, 1.0, 1.0, 1.4]},
-        # The chamber titles label panels a–c
+        # The chamber titles label panels A–C
         "panel_labels": False,
         "titles": {"a": "Chamber A", "b": "Chamber B", "c": "Chamber C"},
         "legend_loc": {"a": "upper left", "b": "upper left", "c": "upper left"},
@@ -112,6 +118,7 @@ MOSAICS = {
     },
     # c2c12 2×2 overview
     "c2c12_corr_pca_responses": {
+        "preprint_fig": 6,
         "layout": [["a", "b"], ["c", "d"]],
         "figsize": (9.5, 6.5),
         "gridspec_kw": {"width_ratios": [1.6, 1.0]},
@@ -132,6 +139,7 @@ MOSAICS = {
     },
     # c2c12 learning-score panel:
     "c2c12_learning_scores": {
+        "preprint_fig": 7,
         "layout": [
             ["a", "b"],
             ["c", "d"],
@@ -161,12 +169,15 @@ MOSAICS = {
     },
     # Cross-experiment responder overview:
     "dmso_responder_overview": {
+        "preprint_fig": 8,
         "layout": [
             ["a", "b"],
             ["c", "d"],
         ],
         "figsize": (PLOT_PARAMS["width_full"], 5.0),
         "experiments": ["c2c12_dmso_09APR26"],
+        # Preprint Fig 8: A is the chamber images; B–E run down each column
+        "panel_letters": {"a": "B", "c": "C", "b": "D", "d": "E"},
         "panel_label_x": {"b": -0.05, "d": -0.05},
         "ylabels": {
             "a": "fluorescence", "b": "fluorescence",
@@ -181,6 +192,7 @@ MOSAICS = {
     },
     # c2c12 channel-3 dF/F₀ pair:
     "c2c12_ch3_dff_pair": {
+        "preprint_fig": 4,
         "layout": [["a", ".", "b"]],
         "figsize": (PLOT_PARAMS["width_full"], 3.0),
         "gridspec_kw": {"width_ratios": [1.0, 0.25, 1.0]},
@@ -200,12 +212,16 @@ MOSAICS = {
     },
     # NRK hardware-feedback luminosity logs as a 2×2 chamber grid:
     "nrk_chambers_hw_log": {
+        "preprint_fig": 9,
         "layout": [
             ["a", ".", "b"],
             ["c", ".", "d"],
         ],
         "figsize": (PLOT_PARAMS["width_full"], 4.0),
         "gridspec_kw": {"width_ratios": [1.0, 0.25, 1.0]},
+        # Preprint Fig 9: A–B are schematics; Pair 1 (chambers A, B) is C–D,
+        # Pair 2 (chambers C, D) is E–F
+        "panel_letters": {"a": "C", "c": "D", "b": "E", "d": "F"},
         "legend_loc": {"b": "lower right", "d": "lower right"},
         "cells": {
             "a": ("nrk_hardware_log", {"ch": "channel 1 A"}),
@@ -216,6 +232,7 @@ MOSAICS = {
     },
     # NRK per-chamber dF/F₀ + correlation-vs-distance, one chamber per row:
     "nrk_chambers_dff_corr": {
+        "preprint_fig": 10,
         "layout": [
             ["a", "b"],
             ["c", "d"],
@@ -245,7 +262,62 @@ MOSAICS = {
                   {"ch": "channel 2 D", "log1p_suffix": ""}),
         },
     },
+
+    # -------------------------------------------------------------------------
+    # Cadence-matched train dynamics (analyze_train_dynamics.py). Not in the
+    # preprint; not in run_aggregate_plots.sh's default MOSAICS.
+    # -------------------------------------------------------------------------
+    # Responders-only train means of the four measures over their per-pulse heights
+    "c2c12_train_dynamics": {
+        "layout": [["a", "b"], ["c", "d"], ["e", "e"]],
+        "figsize": (PLOT_PARAMS["width_full"], 8.0),
+        "gridspec_kw": {"height_ratios": [1.0, 1.0, 0.9]},
+        "experiments": ["c2c12_dmso_09APR26"],
+        # One legend (replicates + no-trend line) in panel C, where it clears the data
+        "hide_legend": ["a", "b", "d", "e"],
+        "cells": {
+            "a": ("train_dyn_height", {"subset_suffix": "_responders"}),
+            "b": ("train_dyn_width", {"subset_suffix": "_responders"}),
+            "c": ("train_dyn_net_height", {"subset_suffix": "_responders"}),
+            "d": ("train_dyn_net_width", {"subset_suffix": "_responders"}),
+            "e": ("train_dyn_pulse_wells", {"subset_suffix": "_responders"}),
+        },
+    },
+    # Height per pulse, mean across wells: all cells over responders-only
+    "c2c12_pulse_profiles": {
+        "layout": [["a"], ["b"]],
+        "figsize": (PLOT_PARAMS["width_full"], 5.5),
+        "experiments": ["c2c12_dmso_09APR26"],
+        "cells": {
+            "a": ("train_dyn_pulse_mean", {"subset_suffix": ""}),
+            "b": ("train_dyn_pulse_mean", {"subset_suffix": "_responders"}),
+        },
+    },
+    # Within-train curves (height / pulse 1), all cells beside responders-only
+    "c2c12_within_train_curves": {
+        "layout": [["a", "b"]],
+        "figsize": (PLOT_PARAMS["width_full"], 3.2),
+        "experiments": ["c2c12_dmso_09APR26"],
+        "share_ylim": True,
+        "hide_legend": ["b"],
+        "cells": {
+            "a": ("train_dyn_within_train", {"subset_suffix": ""}),
+            "b": ("train_dyn_within_train", {"subset_suffix": "_responders"}),
+        },
+    },
 }
+
+
+def mosaic_filename(name):
+    """Saved basename of mosaic ``name``: ``Fig<N>_<name>`` for preprint
+    Figure N (its ``preprint_fig``), else just ``name``."""
+    n = MOSAICS[name].get("preprint_fig")
+    return f"Fig{n}_{name}" if n is not None else name
+
+
+def panel_letter(m, mkey):
+    """Letter printed on cell ``mkey`` of mosaic definition ``m``."""
+    return m.get("panel_letters", {}).get(mkey, mkey.upper())
 
 
 def _find_instance(exp_name, spec_key, match):
@@ -353,7 +425,7 @@ def build_mosaic(name, exp_name):
             px = m.get("panel_label_x", {}).get(mkey)
             params = ({**PLOT_PARAMS, "panel_label_x": px} if px is not None
                       else PLOT_PARAMS)
-            add_panel_label(axd[mkey], mkey, params=params)
+            add_panel_label(axd[mkey], panel_letter(m, mkey), params=params)
     _share_axis_limits(axd, m)
     if m.get("suptitle"):
         fig.suptitle(
@@ -361,6 +433,7 @@ def build_mosaic(name, exp_name):
             fontsize=PLOT_PARAMS["suptitle_fontsize"], fontweight="bold",
         )
     # All mosaics are collected together in the shared <OUT_ROOT>/mosaics/ dir
-    save_fig(fig, fig_path("mosaics", name), dpi=PLOT_PARAMS["dpi"])
+    save_fig(fig, fig_path("mosaics", mosaic_filename(name)),
+             dpi=PLOT_PARAMS["dpi"])
     plt.close(fig)
     return name

@@ -163,6 +163,13 @@ def friedman_with_posthoc(matrix, *, correction="holm"):
     }
 
 
+def sem(x):
+    """Standard error of the mean over the finite entries of ``x`` (NaN if < 2)."""
+    x = np.asarray(x, dtype=float)
+    x = x[np.isfinite(x)]
+    return float(x.std(ddof=1) / np.sqrt(x.size)) if x.size > 1 else np.nan
+
+
 def one_sample_t_dz(diffs):
     """One-sample t-test of per-replicate differences against 0, with Cohen's dz.
 

@@ -24,7 +24,11 @@ from common.baseline_window import (
     prestim_baseline_values,
 )
 from common.cli import parse_args
-from common.config import LEARNING_STIMS_PER_TRAIN, cell_line_label
+from common.config import (
+    LEARNING_STIMS_PER_TRAIN,
+    PRESTIM_BASELINE_FRAMES,
+    cell_line_label,
+)
 from common.io_paths import save_analysis_cache
 from common.permutation_null import (
     permutation_null_distribution,
@@ -32,15 +36,11 @@ from common.permutation_null import (
 )
 from common.pipeline import prepare_state
 from common.stats import bh_fdr, population_permutation_pvalue
-from common.stim_helpers import compute_stim_caps
+from common.stim_helpers import compute_stim_caps, score_running_extremum
 from common.time_axis import frames_to_min, response_window_frames
 
 sys.path.insert(0, "SCRIPTS/core_pipeline")
-from io_utils import lum_dict_to_df   
-
-
-# Pre-stim baseline window used for every per-stim Δ
-_PRESTIM_BASELINE_FRAMES = 5
+from io_utils import lum_dict_to_df
 
 
 def _build_learning_inputs(state, exp_name, ch, cfg, *, metric):
@@ -73,7 +73,7 @@ def _build_learning_inputs(state, exp_name, ch, cfg, *, metric):
     per_stim_width = np.full((len(valid_stim_cols), n_cells), np.nan)
     for i, (sc, cap) in enumerate(zip(valid_stim_cols, caps)):
         baseline = prestim_baseline_values(
-            mat, sc, n_pre=_PRESTIM_BASELINE_FRAMES,
+            mat, sc, n_pre=PRESTIM_BASELINE_FRAMES,
         )
         d, w = per_cell_response_delta_with_baseline(
             mat, sc, direction, window, baseline,
@@ -95,37 +95,6 @@ def _build_learning_inputs(state, exp_name, ch, cfg, *, metric):
         "exp_name": exp_name,
         "ch": ch,
     }
-
-
-def _score_running_extremum(per_stim, *, mode, n_per_train=LEARNING_STIMS_PER_TRAIN):
-    """Habituation (``mode='min'``) or sensitization (``mode='max'``).
-
-    Returns ``(summed, per_train)`` where ``summed.shape == (n_cells,)`` and
-    ``per_train.shape == (n_trains, n_cells)``. ``summed == per_train.sum(0)``.
-    """
-    n_stims, n_cells = per_stim.shape
-    n_trains = n_stims // n_per_train
-    per_train = np.zeros((n_trains, n_cells), dtype=int)
-    for t in range(n_trains):
-        train = per_stim[t * n_per_train:(t + 1) * n_per_train]
-        if mode == "min":
-            current = np.full(n_cells, np.inf)
-        else:
-            current = np.full(n_cells, -np.inf)
-        seen_any = np.zeros(n_cells, dtype=bool)
-        for s in range(n_per_train):
-            r = train[s]
-            valid = ~np.isnan(r)
-            if mode == "min":
-                beats = valid & (r < current)
-            else:
-                beats = valid & (r > current)
-            update_score = beats & seen_any
-            update_value = beats | (valid & ~seen_any)
-            per_train[t] += update_score.astype(int)
-            current = np.where(update_value, r, current)
-            seen_any = seen_any | valid
-    return per_train.sum(axis=0), per_train
 
 
 def _anticipation_train_spec(t, stim_cols, mat, all_minutes, direction,
@@ -399,19 +368,19 @@ def compute_learning_scores(experiments, state, *, n_perm=10000):
                 if inputs is None:
                     continue
                 used_channels.append(ch)
-                hab, _ = _score_running_extremum(inputs["per_stim"], mode="min")
-                sen, _ = _score_running_extremum(inputs["per_stim"], mode="max")
+                hab, _ = score_running_extremum(inputs["per_stim"], mode="min")
+                sen, _ = score_running_extremum(inputs["per_stim"], mode="max")
                 hab_chunks.append(hab)
                 sen_chunks.append(sen)
 
                 if n_perm and n_perm > 0:
                     hab_null = permutation_null_distribution(
-                        lambda ps: _score_running_extremum(ps, mode="min")[0],
+                        lambda ps: score_running_extremum(ps, mode="min")[0],
                         inputs["per_stim"], n_perm=n_perm,
                         rng_seed=42, mode="per_cell",
                     )
                     sen_null = permutation_null_distribution(
-                        lambda ps: _score_running_extremum(ps, mode="max")[0],
+                        lambda ps: score_running_extremum(ps, mode="max")[0],
                         inputs["per_stim"], n_perm=n_perm,
                         rng_seed=43, mode="per_cell",
                     )

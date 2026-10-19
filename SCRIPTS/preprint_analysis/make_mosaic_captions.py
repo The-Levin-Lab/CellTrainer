@@ -14,8 +14,9 @@ from scipy.stats import linregress
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common.config import OUT_ROOT   
 from common.io_paths import load_analysis_cache   
-from plots._base import title_of, xlabel_of, ylabel_of   
-from plots.mosaics import MOSAICS, _find_instance   
+from common.stats import holm_correction   
+from plots._base import sig_stars, title_of, xlabel_of, ylabel_of   
+from plots.mosaics import MOSAICS, _find_instance, mosaic_filename, panel_letter   
 
 def _known_experiments():
     cache_root = os.path.join(OUT_ROOT, "analysis_cache")
@@ -229,7 +230,6 @@ def _facts_violin(payload, fill, spec):
 
 
 def _facts_train_means(payload, fill, spec):
-    from plots.response_violins import _sig_stars
     ctm = np.asarray(payload["chan_train_means"], dtype=float)
     n_ch, n_tr = ctm.shape
     per_train = np.nanmean(ctm, axis=0)
@@ -241,7 +241,7 @@ def _facts_train_means(payload, fill, spec):
         f"biological replicate (channel), {n_ch} replicates × {n_tr} trains.",
         f"Train means (averaged over replicates): {means_str}.",
         f"Bracket = first→last train change, replicate-level one-sample "
-        f"t-test: p = {train_p:.3g} ({_sig_stars(train_p)}).",
+        f"t-test: p = {train_p:.3g} ({sig_stars(train_p)}).",
     ]
     return "Per-replicate train means", facts
 
@@ -313,6 +313,95 @@ def _facts_nrk_hw_log(payload, fill, spec):
     return "NRK hardware-feedback log", facts
 
 
+_CADENCE_NOTE = (
+    "Cadence-matched: each pulse of trains 2+ is measured on the frames at "
+    "the acquisition-grid offsets of the same pulse in train 1, so the "
+    "response window, pre-stim baseline and width cap cover the same "
+    "minutes in every train; train 1 is unchanged.")
+
+
+def _facts_train_dyn_means(payload, fill, spec):
+    means = np.asarray(payload["chan_train_means"], dtype=float)
+    n_wells, n_tr = means.shape
+    p = payload["train_p"]
+    diffs = ", ".join(f"{d:+.3g}" for d in payload["diffs"])
+    facts = [
+        f"{fill['cells_label']}; one line per well (replicate), mean ± SEM "
+        f"over its cells, {n_wells} wells × {n_tr} trains.",
+        f"Per-well T{n_tr} − T1: {diffs}. Bracket = one-sample t-test across "
+        f"wells, two-sided, uncorrected: p = {p:.3g} ({sig_stars(p)}).",
+    ]
+    if payload.get("chance") is not None:
+        per_train = ", ".join(
+            f"train {t + 1} = {m:+.2f} (p = {pc:.3g})"
+            for t, (m, pc) in enumerate(zip(means.mean(axis=0), payload["p_chance"])))
+        facts.append(
+            "Net trend = new maxima − new minima within the train. Dashed "
+            f"line = no trend ({payload['chance']:g}). Mean across wells, each "
+            f"tested against {payload['chance']:g} (one-sample t, two-sided): "
+            f"{per_train}; star over a train = p < 0.05.")
+    facts.append(_CADENCE_NOTE)
+    return "Cadence-matched train means", facts
+
+
+def _facts_train_dyn_pulse_wells(payload, fill, spec):
+    k = payload["n_per_train"]
+    facts = [
+        f"{fill['cells_label']}; height per pulse, one line per well, mean ± "
+        f"SEM over its cells (n = {', '.join(map(str, payload['n_cells']))} "
+        "per well).",
+        "Dotted line joins the last pulse of a train to the first pulse of "
+        "the next, across the shaded rest.",
+    ]
+    for ch_i, spans in enumerate(payload["spans"]):
+        per_train = "; ".join(
+            f"T{t + 1} " + " / ".join(f"{v:.2f}" for v in spans[t * k:(t + 1) * k].mean(axis=0))
+            for t in range(len(spans) // k))
+        facts.append(f"Well {ch_i + 1} minutes covered (response window / "
+                     f"baseline / width cap): {per_train}.")
+    facts.append(_CADENCE_NOTE)
+    return "Cadence-matched height per pulse", facts
+
+
+def _facts_train_dyn_pulse_mean(payload, fill, spec):
+    mu = np.asarray(payload["means"], dtype=float)[0]
+    facts = [
+        f"{fill['cells_label']} (n = {', '.join(map(str, payload['n_cells']))} "
+        f"per well); each well's mean height per pulse, then mean ± SEM "
+        f"across the {fill['n_wells']} wells.",
+        "Means per pulse: " + " ".join(f"{m:.3f}" for m in mu) + ".",
+        "Dotted line joins the last pulse of a train to the first pulse of "
+        "the next, across the shaded rest.",
+        _CADENCE_NOTE,
+    ]
+    return "Cadence-matched height per pulse, mean across wells", facts
+
+
+def _facts_train_dyn_within(payload, fill, spec):
+    facts = [
+        f"{fill['cells_label']} (n = {', '.join(map(str, payload['n_cells']))} "
+        "per well); each well's mean height per pulse divided by its train's "
+        f"pulse 1, then mean ± SEM across the {fill['n_wells']} wells. Dashed "
+        "line = 1.",
+    ]
+    if payload.get("shape_p") is not None:
+        per_train = ", ".join(
+            f"train {t + 1} {m:+.3f} (p = {p:.3g})"
+            for t, (m, p) in enumerate(zip(payload["shape_mean"], payload["shape_p"])))
+        holm = ", ".join(f"train {t + 1} {p:.3g}" for t, p in
+                         enumerate(holm_correction(payload["shape_p"])))
+        facts.append(
+            "Label at curve end: mean log(height / pulse 1) over pulses "
+            f"2–{np.shape(payload['ratio_mean'])[1]} against 0, one-sample "
+            "t-test across wells, two-sided, "
+            f"uncorrected: {per_train}. Holm-adjusted across the "
+            f"{len(payload['shape_p'])} trains: {holm}.")
+    else:
+        facts.append("Descriptive only (responders are the tested cell set).")
+    facts.append(_CADENCE_NOTE)
+    return "Cadence-matched within-train curves", facts
+
+
 FACTS_BY_SPEC = {
     "dff_raw": _facts_dff_trace,
     "dff_norm": _facts_dff_trace,
@@ -328,6 +417,13 @@ FACTS_BY_SPEC = {
     "learning_anticipation_permtest": _facts_learning_permtest,
     "average_peak_responders_stim8": _facts_avg_peak_stim8,
     "nrk_hardware_log": _facts_nrk_hw_log,
+    "train_dyn_height": _facts_train_dyn_means,
+    "train_dyn_width": _facts_train_dyn_means,
+    "train_dyn_net_height": _facts_train_dyn_means,
+    "train_dyn_net_width": _facts_train_dyn_means,
+    "train_dyn_pulse_wells": _facts_train_dyn_pulse_wells,
+    "train_dyn_pulse_mean": _facts_train_dyn_pulse_mean,
+    "train_dyn_within_train": _facts_train_dyn_within,
 }
 
 
@@ -338,7 +434,7 @@ OVERVIEWS = {
     "c2c12_chambers_dff_stack": (
         "C2C12 chamber stack: the three per-channel dF/F₀ trace panels "
         "(relabelled Chamber A/B/C) over the pooled responder mean. Panels "
-        "a–c share one x- and y-scale; the pooled panel d has its own "
+        "A–C share one x- and y-scale; the pooled panel D has its own "
         "zoomed y-range."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
@@ -368,6 +464,18 @@ OVERVIEWS = {
         "row: the chamber's dF/F₀ trace stack (left) beside its pairwise "
         "Pearson-r vs distance scatter (right). Rows: channel 1 chambers A, C "
         "then channel 2 chambers B, D. No shared y-scale."),
+    "c2c12_train_dynamics": (
+        "C2C12 cadence-matched train dynamics, responders only: per-well "
+        "train means of response height and width (top row) and of their net "
+        "trend scores (middle row), over the per-pulse height of each well "
+        "(bottom)."),
+    "c2c12_pulse_profiles": (
+        "C2C12 cadence-matched height per pulse, mean across the three wells: "
+        "all cells (top) over responders only (bottom)."),
+    "c2c12_within_train_curves": (
+        "C2C12 cadence-matched within-train curves, height divided by the "
+        "train's pulse 1: all cells (left) beside responders only (right), "
+        "on one shared y-scale."),
 }
 
 
@@ -389,10 +497,11 @@ def _resolve_exp(name, m, experiments):
     return None
 
 
-def _layout_sketch(layout):
+def _layout_sketch(m):
     return "\n".join(
-        "  " + "".join(f"[{k}]" if k != "." else "[ ]" for k in row)
-        for row in layout
+        "  " + "".join(f"[{panel_letter(m, k)}]" if k != "." else "[ ]"
+                       for k in row)
+        for row in m["layout"]
     )
 
 
@@ -422,7 +531,9 @@ def build_caption(name, experiments):
 
     lines = []
     lines.append("=" * 78)
-    lines.append(f"FIGURE: {name}   (file: {name}.png)")
+    lines.append(f"FIGURE: {name}   (file: {mosaic_filename(name)}.png)")
+    if m.get("preprint_fig") is not None:
+        lines.append(f"Preprint: Figure {m['preprint_fig']}")
     src_exps = sorted({(c[2] if len(c) > 2 else exp) for c in m["cells"].values()})
     lines.append("Experiment(s): " + ", ".join(src_exps))
     lines.append("=" * 78)
@@ -433,14 +544,16 @@ def build_caption(name, experiments):
             lines.append("  " + ln)
         lines.append("")
     lines.append("Layout (reading order):")
-    lines.append(_layout_sketch(m["layout"]))
+    lines.append(_layout_sketch(m))
     lines.append("")
     if not panel_labels:
-        lines.append("(No a/b/c… letters are drawn on this figure; panels "
+        lines.append("(No A/B/C… letters are drawn on this figure; panels "
                      "are keyed below by their layout position / title.)")
         lines.append("")
 
-    for mkey, cell in m["cells"].items():
+    # Panels in printed-letter order
+    for mkey, cell in sorted(m["cells"].items(),
+                             key=lambda kv: panel_letter(m, kv[0])):
         if mkey == ".":
             continue
         cell_exp = cell[2] if len(cell) > 2 else exp
@@ -449,7 +562,7 @@ def build_caption(name, experiments):
         kind, facts = fn(payload, fill, spec) if fn else (cell[0], [])
 
         label = _effective_label(spec, fill, m, mkey).replace("\n", " ").strip()
-        header = f"Panel {mkey}"
+        header = f"Panel {panel_letter(m, mkey)}"
         if label:
             header += f" — {label}"
         else:
@@ -512,7 +625,7 @@ def main(argv):
         if name not in MOSAICS:
             print(f"  skip {name}: unknown mosaic")
             continue
-        png = os.path.join(mosaics_dir, f"{name}.png")
+        png = os.path.join(mosaics_dir, f"{mosaic_filename(name)}.png")
         if not os.path.exists(png):
             if len(argv) > 1:
                 print(f"  skip {name}: no saved PNG at {png}")
@@ -521,7 +634,7 @@ def main(argv):
         if text is None:
             print(f"  skip {name}: could not resolve an experiment")
             continue
-        out = os.path.join(mosaics_dir, f"{name}.txt")
+        out = os.path.join(mosaics_dir, f"{mosaic_filename(name)}.txt")
         with open(out, "w", encoding="utf-8") as f:
             f.write(text)
         written += 1

@@ -6,6 +6,7 @@ from plots import average_peak as _avg
 from plots import correlation_distance as _corr
 from plots import response_violins as _violins
 from plots import learning_scores as _learning
+from plots import train_dynamics as _train_dyn
 from plots import nrk_hardware_log as _nrk_hw
 from plots import responder_diagnostic as _diag
 
@@ -220,6 +221,67 @@ _add("learning_anticipation_permtest", FigureSpec(
     title="Anticipation permutation test",
     xlabel="Mean rest-region z-score", ylabel="Permutations",
     legend=_LEGEND_LEARNING_PERMTEST,
+))
+
+
+# =============================================================================
+# Cadence-matched train dynamics  (plots/train_dynamics.py) — DMSO experiments
+# =============================================================================
+# Train means reuse the Figure 6D renderer (plots/response_violins.py)
+_SUP_TRAIN_DYN = "{exp_name} ({cells_label}) — cadence-matched trains, mean ± SEM over cells"
+_LEGEND_TRAIN_DYN = {"rep": "Rep {rep_num}", "chance": "No trend"}
+
+_add("train_dyn_height", FigureSpec(
+    id="train_dynamics_height{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_violins.render_train_means,
+    title="Height",
+    xlabel="Stimulus train", ylabel="Response height (dF/F₀, max − baseline)",
+    suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
+))
+_add("train_dyn_width", FigureSpec(
+    id="train_dynamics_width{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_violins.render_train_means,
+    title="Width",
+    xlabel="Stimulus train", ylabel="Response width (min)",
+    suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
+))
+_add("train_dyn_net_height", FigureSpec(
+    id="train_dynamics_net_height{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_violins.render_train_means,
+    title="Sensitization − habituation, height",
+    xlabel="Stimulus train", ylabel="New maxima − new minima per train",
+    suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
+))
+_add("train_dyn_net_width", FigureSpec(
+    id="train_dynamics_net_width{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_violins.render_train_means,
+    title="Sensitization − habituation, width",
+    xlabel="Stimulus train", ylabel="New width maxima − minima per train",
+    suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
+))
+_add("train_dyn_pulse_wells", FigureSpec(
+    id="train_dynamics_pulse_profile_wells{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_train_dyn.render_pulse_profile,
+    title="Height per pulse",
+    xlabel="Pulse within train", ylabel="Response height (dF/F₀, max − baseline)",
+    suptitle=_SUP_TRAIN_DYN, legend={"line": "Rep {rep_num}"},
+))
+_add("train_dyn_pulse_mean", FigureSpec(
+    id="train_dynamics_pulse_profile_mean{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_train_dyn.render_pulse_profile,
+    title="{cells_label}",
+    xlabel="Pulse within train", ylabel="Response height (dF/F₀, max − baseline)",
+    suptitle="{exp_name} — cadence-matched height per pulse, "
+             "mean ± SEM across {n_wells} wells",
+))
+_add("train_dyn_within_train", FigureSpec(
+    id="train_dynamics_within_train{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_train_dyn.render_within_train_curves,
+    title="{cells_label}",
+    xlabel="Pulse within train", ylabel="Height / pulse 1 of the train",
+    suptitle="{exp_name} — cadence-matched within-train curves, "
+             "mean ± SEM across {n_wells} wells",
+    legend={"train": "Train {train_num}"},
 ))
 
 

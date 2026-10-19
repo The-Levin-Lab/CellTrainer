@@ -18,19 +18,18 @@ from common.baseline_window import (
     prestim_baseline_values,
 )
 from common.cli import parse_args
-from common.config import LEARNING_STIMS_PER_TRAIN, PEAK_OFFSET, cell_line_label
+from common.config import (
+    LEARNING_STIMS_PER_TRAIN,
+    PEAK_OFFSET,
+    PRESTIM_BASELINE_FRAMES,
+    cell_line_label,
+)
 from common.io_paths import save_analysis_cache
 from common.pipeline import prepare_state
 from common.stats import friedman_with_posthoc, inferential_caveat, one_sample_t_dz
-from common.stim_helpers import compute_f0_baseline, compute_stim_caps
+from common.stim_helpers import build_signal_matrix, compute_stim_caps
 from common.time_axis import frames_to_min, response_window_frames
 
-sys.path.insert(0, "SCRIPTS/core_pipeline")
-from io_utils import lum_dict_to_df   
-
-
-# Pre-stim baseline window used for every per-stim Δ
-_PRESTIM_BASELINE_FRAMES = 5
 
 METRICS = ("height", "width")
 
@@ -38,32 +37,6 @@ METRICS = ("height", "width")
 # =============================================================================
 # Per-channel response arrays
 # =============================================================================
-def _build_signal_matrix(state, exp_name, ch, cfg, *, signal):
-    """Return ``(values_by_col, df_indexed, frame_cols, frame_to_col)`` for the chosen signal.
-
-    ``signal == "lum"`` returns the raw corrected luminosity matrix; ``"dff"``
-    returns ``(mat - F0) / F0`` so amplitude and width violins can be plotted
-    in normalized units.
-    """
-    df_indexed = lum_dict_to_df(
-        state["corrected_lum"][exp_name][ch]
-    ).set_index("CellID")
-    frame_cols = sorted(
-        [c for c in df_indexed.columns if str(c).startswith("f")],
-        key=lambda c: int(str(c).lstrip("f")),
-    )
-    frame_nums = [int(str(c).lstrip("f")) for c in frame_cols]
-    mat = df_indexed[frame_cols].values
-    frame_to_col = {f: i for i, f in enumerate(frame_nums)}
-    if signal == "dff":
-        F0, _, _ = compute_f0_baseline(state, exp_name, ch, cfg)
-        F0_safe = np.where(F0 == 0, np.nan, F0)
-        values = (mat - F0) / F0_safe
-    else:
-        values = mat
-    return values, df_indexed, frame_cols, frame_to_col
-
-
 def _per_channel_stim_response_arrays(
     state, exp_name, ch, cfg, *, metric, signal="lum", responder_mask=None,
 ):
@@ -80,7 +53,7 @@ def _per_channel_stim_response_arrays(
     window = response_window_frames(state, exp_name, ch, cfg)
 
     stim_frames = cfg["stim_frames"][ch]
-    values, df_indexed, frame_cols, frame_to_col = _build_signal_matrix(
+    values, df_indexed, frame_cols, frame_to_col = build_signal_matrix(
         state, exp_name, ch, cfg, signal=signal,
     )
     n_cells, n_cols = values.shape
@@ -110,7 +83,7 @@ def _per_channel_stim_response_arrays(
             continue
         col = frame_to_col[p]
         baseline = prestim_baseline_values(
-            values, col, n_pre=_PRESTIM_BASELINE_FRAMES,
+            values, col, n_pre=PRESTIM_BASELINE_FRAMES,
         )
         if metric == "width":
             _, widths = per_cell_response_delta_with_baseline(
@@ -137,8 +110,8 @@ def _per_channel_stim_response_arrays(
     return violin_data, responder_data, base_min, n_cells
 
 
-def _per_train_cell_means(state, exp_name, ch, cfg, *, metric, signal,
-                          n_per_train=LEARNING_STIMS_PER_TRAIN):
+def per_train_cell_means(state, exp_name, ch, cfg, *, metric, signal,
+                         n_per_train=LEARNING_STIMS_PER_TRAIN):
     """Per-cell mean response within each stimulus train for one channel.
 
     Returns ``(cell_train_means, n_trains)`` where ``cell_train_means`` has
@@ -155,7 +128,7 @@ def _per_train_cell_means(state, exp_name, ch, cfg, *, metric, signal,
     if n_stims == 0 or n_stims % n_per_train != 0 or n_trains < 2:
         return None, 0
 
-    values, _, _, frame_to_col = _build_signal_matrix(
+    values, _, _, frame_to_col = build_signal_matrix(
         state, exp_name, ch, cfg, signal=signal,
     )
     n_cells, n_cols = values.shape
@@ -183,7 +156,7 @@ def _per_train_cell_means(state, exp_name, ch, cfg, *, metric, signal,
             continue
         col = frame_to_col[p]
         baseline = prestim_baseline_values(
-            values, col, n_pre=_PRESTIM_BASELINE_FRAMES,
+            values, col, n_pre=PRESTIM_BASELINE_FRAMES,
         )
         if metric == "width":
             _, widths = per_cell_response_delta_with_baseline(
@@ -326,7 +299,7 @@ def _metric_bundle(experiments, state, exp_name, cfg, *, metric, signal,
             state, exp_name, ch, cfg, metric=metric, signal=signal,
             responder_mask=ch_mask,
         )
-        ctm, n_tr = _per_train_cell_means(
+        ctm, n_tr = per_train_cell_means(
             state, exp_name, ch, cfg, metric=metric, signal=signal,
         )
         per_channel_train_means.append(ctm)

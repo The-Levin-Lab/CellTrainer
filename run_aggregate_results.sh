@@ -20,6 +20,7 @@ ANALYSES="all"
 #   response_violins      — pooled per-stim height/width arrays + train means
 #   responder_diagnostic  — responder QC panels (+ frame-image sharpness)
 #   learning_scores       — habituation / sensitization / anticipation (DMSO)
+#   train_dynamics        — cadence-matched train means, pulse profiles (DMSO)
 #   nrk_hardware_log      — hardware feedback luminosity log (NRK only)
 
 # Set to "all" or a space-separated subset of experiment names.
@@ -42,6 +43,7 @@ ALL_ANALYSES=(
     response_violins
     responder_diagnostic
     learning_scores
+    train_dynamics
     nrk_hardware_log
 )
 

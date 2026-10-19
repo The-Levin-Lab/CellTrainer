@@ -23,9 +23,10 @@ from plots import response_violins as plots_violins
 from plots import learning_scores as plots_learning   
 from plots import nrk_hardware_log as plots_nrk_hw   
 from plots import responder_diagnostic as plots_diag   
+from plots import train_dynamics as plots_train_dyn   
 
 MODULES = [plots_dff, plots_clustering, plots_avg, plots_corr, plots_violins,
-           plots_learning, plots_nrk_hw, plots_diag]
+           plots_learning, plots_nrk_hw, plots_diag, plots_train_dyn]
 MODULES_BY_NAME = {m.NAME: m for m in MODULES}
 
 CROSS_EXPERIMENT_BUILDERS = [plots_avg.build_combined]

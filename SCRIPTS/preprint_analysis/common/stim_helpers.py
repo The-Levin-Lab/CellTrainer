@@ -1,9 +1,11 @@
-"""Stimulus-timing helpers + F0 baseline + per-cell response delta."""
+"""Stimulus-timing helpers, F0 baseline, signal matrix, per-cell response
+delta, and the running-extremum (habituation / sensitization) score."""
 
 import sys
 
 import numpy as np
 
+from common.config import LEARNING_STIMS_PER_TRAIN
 from common.time_axis import frames_to_min
 
 # io_utils lives under SCRIPTS/core_pipeline/ at the project root
@@ -186,3 +188,66 @@ def compute_f0_baseline(state, exp_name, ch, cfg):
         baseline_cols = frame_cols[:1]
     F0 = np.nanmean(df[baseline_cols].values, axis=1, keepdims=True)
     return F0, baseline_cols, first_stim
+
+
+def build_signal_matrix(state, exp_name, ch, cfg, *, signal):
+    """Return ``(values_by_col, df_indexed, frame_cols, frame_to_col)`` for the chosen signal.
+
+    ``signal == "lum"`` returns the raw corrected luminosity matrix; ``"dff"``
+    returns ``(mat - F0) / F0`` so amplitude and width are in normalized units.
+    Rows follow the corrected-luminosity ``CellID`` order, the same order as
+    the cached responder masks.
+    """
+    df_indexed = lum_dict_to_df(
+        state["corrected_lum"][exp_name][ch]
+    ).set_index("CellID")
+    frame_cols = sorted(
+        [c for c in df_indexed.columns if str(c).startswith("f")],
+        key=lambda c: int(str(c).lstrip("f")),
+    )
+    frame_nums = [int(str(c).lstrip("f")) for c in frame_cols]
+    mat = df_indexed[frame_cols].values
+    frame_to_col = {f: i for i, f in enumerate(frame_nums)}
+    if signal == "dff":
+        F0, _, _ = compute_f0_baseline(state, exp_name, ch, cfg)
+        F0_safe = np.where(F0 == 0, np.nan, F0)
+        values = (mat - F0) / F0_safe
+    else:
+        values = mat
+    return values, df_indexed, frame_cols, frame_to_col
+
+
+def score_running_extremum(per_stim, *, mode, n_per_train=LEARNING_STIMS_PER_TRAIN):
+    """Count new running minima (``mode='min'``) or maxima (``mode='max'``) per train.
+
+    Within each train, a pulse scores 1 when its response beats every earlier
+    pulse of that train (the first valid pulse only sets the reference). The
+    ``'min'`` count is the habituation score, the ``'max'`` count the
+    sensitization score.
+
+    Returns ``(summed, per_train)`` where ``summed.shape == (n_cells,)`` and
+    ``per_train.shape == (n_trains, n_cells)``. ``summed == per_train.sum(0)``.
+    """
+    n_stims, n_cells = per_stim.shape
+    n_trains = n_stims // n_per_train
+    per_train = np.zeros((n_trains, n_cells), dtype=int)
+    for t in range(n_trains):
+        train = per_stim[t * n_per_train:(t + 1) * n_per_train]
+        if mode == "min":
+            current = np.full(n_cells, np.inf)
+        else:
+            current = np.full(n_cells, -np.inf)
+        seen_any = np.zeros(n_cells, dtype=bool)
+        for s in range(n_per_train):
+            r = train[s]
+            valid = ~np.isnan(r)
+            if mode == "min":
+                beats = valid & (r < current)
+            else:
+                beats = valid & (r > current)
+            update_score = beats & seen_any
+            update_value = beats | (valid & ~seen_any)
+            per_train[t] += update_score.astype(int)
+            current = np.where(update_value, r, current)
+            seen_any = seen_any | valid
+    return per_train.sum(axis=0), per_train

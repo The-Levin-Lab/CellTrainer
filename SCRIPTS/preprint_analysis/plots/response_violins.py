@@ -20,6 +20,7 @@ from plots._base import (
     PLOT_PARAMS,
     clean_axes,
     legend_text,
+    sig_stars,
     title_of,
     xlabel_of,
     ylabel_of,
@@ -33,23 +34,6 @@ VIOLIN_SUBSETS = [("", False), ("_responders", True)]
 _VIOLIN_BOX_OFFSET = 0.18
 _VIOLIN_BOX_WIDTH = 0.18
 _VIOLIN_SCATTER_JITTER = 0.045
-
-
-def _sig_stars(p):
-    """Significance label for a p-value: ``***`` / ``**`` / ``*`` / ``ns``.
-
-    Returns ``"n/a"`` when ``p`` is missing or non-finite (e.g. only one
-    biological replicate, so no replicate-level test was run).
-    """
-    if p is None or not np.isfinite(p):
-        return "n/a"
-    if p < 0.001:
-        return "***"
-    if p < 0.01:
-        return "**"
-    if p < 0.05:
-        return "*"
-    return "ns"
 
 
 def render_violin(ax, payload, spec, *, fill):
@@ -174,22 +158,46 @@ def render_train_means(ax, payload, spec, *, fill):
     dark→light. ``payload["train_p"]`` is the replicate-level one-sample t-test
     p-value for the first→last train change, annotated as a bracket spanning
     train 1 to train N. Ported verbatim from ``_plot_replicate_train_means``.
+
+    Optional payload keys, used by the train_dynamics figures:
+
+    * ``sems`` — ``(n_channels, n_trains)`` SEM over each replicate's cells,
+      drawn as error bars with the replicates dodged sideways;
+    * ``chance`` — a no-trend level drawn as a dashed line. With ``p_chance``
+      (one p-value per train), a star marks each train whose per-replicate
+      means differ from it at p < 0.05.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
 
     chan_means = np.asarray(payload["chan_train_means"], dtype=float)
     train_p = payload["train_p"]
+    sems = payload.get("sems")
+    chance = payload.get("chance")
+    p_chance = payload.get("p_chance")
     n_ch, n_tr = chan_means.shape
     train_x = np.arange(n_tr)
     greens = P["replicate_greens"]
     for ci in range(n_ch):
-        ax.plot(
-            train_x, chan_means[ci],
+        style = dict(
             color=greens[ci % len(greens)],
             linewidth=2.4, marker="D", markersize=9,
             markeredgecolor="#222222", markeredgewidth=0.7,
             label=legend_text(spec, "rep", dict(fill, rep_num=ci + 1)),
+        )
+        if sems is None:
+            ax.plot(train_x, chan_means[ci], **style)
+        else:
+            dx = (ci - (n_ch - 1) / 2) * P["replicate_dodge"]
+            ax.errorbar(
+                train_x + dx, chan_means[ci], yerr=np.asarray(sems)[ci],
+                capsize=P["errorbar_capsize"], elinewidth=P["errorbar_lw"],
+                **style,
+            )
+    if chance is not None:
+        ax.axhline(
+            chance, color=P["chance_color"], linestyle="--", linewidth=1.0,
+            label=legend_text(spec, "chance", fill), zorder=1,
         )
     ax.set_xticks(train_x)
     ax.set_xticklabels([f"Train {t + 1}" for t in range(n_tr)])
@@ -198,10 +206,21 @@ def render_train_means(ax, payload, spec, *, fill):
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
                  fontweight=P["title_fontweight"])
 
+    y0, y1 = ax.get_ylim()
+    span = (y1 - y0) or 1.0
+    # Star over each train whose per-replicate means differ from chance
+    if p_chance is not None:
+        tops = chan_means if sems is None else chan_means + np.asarray(sems)
+        for t, p in enumerate(p_chance):
+            if p < 0.05:
+                ax.text(
+                    t, np.nanmax(tops[:, t]) + span * 0.02, sig_stars(p),
+                    ha="center", va="bottom",
+                    fontsize=P["chance_star_fontsize"],
+                    fontweight=P["title_fontweight"],
+                )
     # Significance bracket for the first→last train change (replicate level)
     if n_tr >= 2:
-        y0, y1 = ax.get_ylim()
-        span = (y1 - y0) or 1.0
         bar_y = y1 + span * 0.08
         ax.plot(
             [train_x[0], train_x[-1]], [bar_y, bar_y],
@@ -209,7 +228,7 @@ def render_train_means(ax, payload, spec, *, fill):
         )
         ax.text(
             (train_x[0] + train_x[-1]) / 2.0, bar_y + span * 0.03,
-            _sig_stars(train_p),
+            sig_stars(train_p),
             ha="center", va="bottom", fontsize=14,
             fontweight=P["title_fontweight"],
         )

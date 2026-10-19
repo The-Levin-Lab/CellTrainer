@@ -35,6 +35,7 @@ RUNNABLE = [
     "clustering",
     "response_violins",
     "learning_scores",
+    "train_dynamics",
     "nrk_hardware_log",
 ]
 
