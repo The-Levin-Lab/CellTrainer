@@ -209,19 +209,23 @@ def render_train_means(ax, payload, spec, *, fill):
     y0, y1 = ax.get_ylim()
     span = (y1 - y0) or 1.0
     # Star over each train whose per-replicate means differ from chance
+    star_top = -np.inf
     if p_chance is not None:
         tops = chan_means if sems is None else chan_means + np.asarray(sems)
         for t, p in enumerate(p_chance):
             if p < 0.05:
+                star_y = np.nanmax(tops[:, t]) + span * 0.02
                 ax.text(
-                    t, np.nanmax(tops[:, t]) + span * 0.02, sig_stars(p),
+                    t, star_y, sig_stars(p),
                     ha="center", va="bottom",
                     fontsize=P["chance_star_fontsize"],
                     fontweight=P["title_fontweight"],
                 )
-    # Significance bracket for the first→last train change (replicate level)
+                star_top = max(star_top, star_y)
+    # Significance bracket for the first→last train change (replicate level),
+    # clear of any star above
     if n_tr >= 2:
-        bar_y = y1 + span * 0.08
+        bar_y = max(y1 + span * 0.08, star_top + span * 0.3)
         ax.plot(
             [train_x[0], train_x[-1]], [bar_y, bar_y],
             color="#222222", linewidth=1.4,

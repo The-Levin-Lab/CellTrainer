@@ -19,6 +19,8 @@ mosaics are unchanged):
   on individual cells, applied after (and overriding) any shared value.
 * ``legend_loc`` — ``{mosaic_key: loc}`` relocating that cell's legend (e.g.
   ``"upper left"``) without touching the shared render function's default.
+* ``legend_ncol`` — ``{mosaic_key: n}`` laying that cell's legend out in ``n``
+  columns (e.g. one horizontal row of entries).
 * ``hide_legend`` — ``True`` (every cell) or a list of mosaic keys whose legend
   the render function drew is removed entirely.
 * ``hide_ticks`` — ``True`` (every cell) or a list of mosaic keys to strip of
@@ -41,6 +43,8 @@ mosaics are unchanged):
   ratio (1.0 = square; >1 = taller & narrower, visually squishing the x-axis).
 * ``xtick_fontsize`` — ``{mosaic_key: pt}`` resizing that cell's x-tick labels
   (e.g. to match a render function that hard-codes its own tick size).
+* ``xticklabels`` — ``{mosaic_key: [str, ...]}`` replacing that cell's x-tick
+  labels (same ticks, e.g. shorter labels for a narrow panel).
 * ``experiments`` — list of experiment names this mosaic may build for; for any
   other experiment ``build_mosaic`` raises ``KeyError`` so the driver skips it
   cleanly.
@@ -129,7 +133,7 @@ MOSAICS = {
         "box_aspect": {"b": 1.0, "d": 1.0},
         "titles": {
             "c": "Single cell responses to each stimulus",
-            "d": "Mean response vs. stimulus train",
+            "d": "Within-train responses (responders)",
         },
         "ylabels": {"c": "Response peak height (max - baseline)"},
         "legend_loc": {"c": "upper left"},
@@ -138,37 +142,70 @@ MOSAICS = {
             "a": ("corr_vs_dist_combined_pearson", {"log1p_suffix": ""}),
             "b": ("pooled_pca_only", {}),
             "c": ("response_violin", {"metric": "height"}),
-            "d": ("response_violin_train_means", {"metric": "height"}),
+            # Cadence-matched, responders only (analyze_train_dynamics.py)
+            "d": ("train_dyn_within_train", {"subset_suffix": "_responders"}),
         },
     },
-    # c2c12 learning-score panel:
-    "c2c12_learning_scores": {
+    # c2c12 cadence-matched train dynamics (analyze_train_dynamics.py). Left
+    # half all cells, right half responders-only; rows run per pulse -> train
+    # means -> within-train curves -> within-train net trend scores
+    "c2c12_train_dynamics": {
         "preprint_fig": 7,
         "layout": [
-            ["a", "b"],
-            ["c", "d"],
-            ["e", "f"],
-            ["g", "h"],
+            ["a", "a", "b", "b"],
+            ["c", "c", "d", "d"],
+            ["e", "f", "g", "h"],
+            ["i", "i", "j", "j"],
+            ["k", "l", "m", "n"],
         ],
         "figsize": (PLOT_PARAMS["width_full"], 9.5),
         "experiments": ["c2c12_dmso_09APR26"],
         "titles": {
-            "f": "Anticipation permutation test: train 1",
-            "h": "Anticipation permutation test: train 2",
+            "a": "All cells: mean of wells",
+            "b": "Responders-only: mean of wells",
+            "c": "All cells: each well",
+            "d": "Responders-only: each well",
+            "e": "Mean height", "f": "Mean width",
+            "g": "Mean height", "h": "Mean width",
+            "i": "All cells: within-train curves",
+            "j": "Responders-only: within-train curves",
+            "k": "Net height", "l": "Net width",
+            "m": "Net height", "n": "Net width",
         },
+        "ylabels": {
+            "a": "Height (dF/F₀)", "b": "Height (dF/F₀)",
+            "c": "Height (dF/F₀)", "d": "Height (dF/F₀)",
+            "e": "Height (dF/F₀)", "g": "Height (dF/F₀)",
+            "f": "Width (min)", "h": "Width (min)",
+            "i": "Height / pulse 1", "j": "Height / pulse 1",
+            "k": "New max − new min", "l": "New max − new min",
+            "m": "New max − new min", "n": "New max − new min",
+        },
+        # Narrow train-mean panels: bare train numbers, letters clear of the titles
+        "xticklabels": {k: ["1", "2", "3"] for k in "efghklmn"},
+        "panel_label_x": {k: -0.4 for k in "efghklmn"},
+        # One replicate legend (panel C, one row in room made below the data)
+        # and one train legend (panel I)
+        "hide_legend": ["d", "e", "f", "g", "h", "j", "k", "l", "m", "n"],
+        "legend_loc": {"c": "lower right"},
+        "legend_ncol": {"c": 3},
+        "ylims": {"c": (0.015, 0.18)},
+        "share_ylim": ["i", "j"],
         "cells": {
-            "a": ("learning_score_hist",
-                  {"measure_key": "habituation", "metric": "height"}),
-            "b": ("learning_score_permtest",
-                  {"measure_key": "habituation", "metric": "height"}),
-            "c": ("learning_score_hist",
-                  {"measure_key": "sensitization", "metric": "height"}),
-            "d": ("learning_score_permtest",
-                  {"measure_key": "sensitization", "metric": "height"}),
-            "e": ("learning_anticipation_hist", {"train_idx": 1}),
-            "f": ("learning_anticipation_permtest", {"train_idx": 1}),
-            "g": ("learning_anticipation_hist", {"train_idx": 2}),
-            "h": ("learning_anticipation_permtest", {"train_idx": 2}),
+            "a": ("train_dyn_pulse_mean", {"subset_suffix": ""}),
+            "b": ("train_dyn_pulse_mean", {"subset_suffix": "_responders"}),
+            "c": ("train_dyn_pulse_wells", {"subset_suffix": ""}),
+            "d": ("train_dyn_pulse_wells", {"subset_suffix": "_responders"}),
+            "e": ("train_dyn_height", {"subset_suffix": ""}),
+            "f": ("train_dyn_width", {"subset_suffix": ""}),
+            "g": ("train_dyn_height", {"subset_suffix": "_responders"}),
+            "h": ("train_dyn_width", {"subset_suffix": "_responders"}),
+            "i": ("train_dyn_within_train", {"subset_suffix": ""}),
+            "j": ("train_dyn_within_train", {"subset_suffix": "_responders"}),
+            "k": ("train_dyn_net_height", {"subset_suffix": ""}),
+            "l": ("train_dyn_net_width", {"subset_suffix": ""}),
+            "m": ("train_dyn_net_height", {"subset_suffix": "_responders"}),
+            "n": ("train_dyn_net_width", {"subset_suffix": "_responders"}),
         },
     },
     # Cross-experiment responder overview:
@@ -268,23 +305,35 @@ MOSAICS = {
     },
 
     # -------------------------------------------------------------------------
-    # Cadence-matched train dynamics (analyze_train_dynamics.py). Not in the
-    # preprint; not in run_aggregate_plots.sh's default MOSAICS.
+    # Not in the preprint; not in run_aggregate_plots.sh's default MOSAICS.
     # -------------------------------------------------------------------------
-    # Responders-only train means of the four measures over their per-pulse heights
-    "c2c12_train_dynamics": {
-        "layout": [["a", "b"], ["c", "d"], ["e", "e"]],
-        "figsize": (PLOT_PARAMS["width_full"], 8.0),
-        "gridspec_kw": {"height_ratios": [1.0, 1.0, 0.9]},
+    # c2c12 learning-score panel (preprint v1 Figure 7):
+    "c2c12_learning_scores": {
+        "layout": [
+            ["a", "b"],
+            ["c", "d"],
+            ["e", "f"],
+            ["g", "h"],
+        ],
+        "figsize": (PLOT_PARAMS["width_full"], 9.5),
         "experiments": ["c2c12_dmso_09APR26"],
-        # One legend (replicates + no-trend line) in panel C, where it clears the data
-        "hide_legend": ["a", "b", "d", "e"],
+        "titles": {
+            "f": "Anticipation permutation test: train 1",
+            "h": "Anticipation permutation test: train 2",
+        },
         "cells": {
-            "a": ("train_dyn_height", {"subset_suffix": "_responders"}),
-            "b": ("train_dyn_width", {"subset_suffix": "_responders"}),
-            "c": ("train_dyn_net_height", {"subset_suffix": "_responders"}),
-            "d": ("train_dyn_net_width", {"subset_suffix": "_responders"}),
-            "e": ("train_dyn_pulse_wells", {"subset_suffix": "_responders"}),
+            "a": ("learning_score_hist",
+                  {"measure_key": "habituation", "metric": "height"}),
+            "b": ("learning_score_permtest",
+                  {"measure_key": "habituation", "metric": "height"}),
+            "c": ("learning_score_hist",
+                  {"measure_key": "sensitization", "metric": "height"}),
+            "d": ("learning_score_permtest",
+                  {"measure_key": "sensitization", "metric": "height"}),
+            "e": ("learning_anticipation_hist", {"train_idx": 1}),
+            "f": ("learning_anticipation_permtest", {"train_idx": 1}),
+            "g": ("learning_anticipation_hist", {"train_idx": 2}),
+            "h": ("learning_anticipation_permtest", {"train_idx": 2}),
         },
     },
     # Height per pulse, mean across wells: all cells over responders-only
@@ -411,12 +460,23 @@ def build_mosaic(name, exp_name):
             axd[mkey].set_ylabel(m["ylabels"][mkey], fontsize=label_fs)
         if mkey in m.get("box_aspect", {}):
             axd[mkey].set_box_aspect(m["box_aspect"][mkey])
+        if mkey in m.get("xticklabels", {}):
+            axd[mkey].set_xticklabels(m["xticklabels"][mkey])
         if mkey in m.get("xtick_fontsize", {}):
             for lbl in axd[mkey].get_xticklabels():
                 lbl.set_fontsize(m["xtick_fontsize"][mkey])
         leg_loc = m.get("legend_loc", {}).get(mkey)
         if leg_loc and axd[mkey].get_legend() is not None:
             axd[mkey].get_legend().set_loc(leg_loc)
+        leg_ncol = m.get("legend_ncol", {}).get(mkey)
+        leg = axd[mkey].get_legend()
+        if leg_ncol and leg is not None:
+            # A drawn legend can't be re-flowed; rebuild it at the same loc/size
+            axd[mkey].legend(
+                *axd[mkey].get_legend_handles_labels(),
+                loc=leg_loc or leg._loc, ncols=leg_ncol,
+                fontsize=leg.get_texts()[0].get_fontsize(),
+            )
         hide_leg = m.get("hide_legend")
         if (hide_leg is True or mkey in (hide_leg or [])) \
                 and axd[mkey].get_legend() is not None:
