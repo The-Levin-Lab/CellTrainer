@@ -16,6 +16,7 @@ tests); this layer never recomputes a significance test. Label / title / caveat
 text lives centrally in ``figures_spec.py``; these functions pull it from the
 passed ``spec``.
 """
+import matplotlib.patheffects as pe
 import numpy as np
 from scipy.stats import linregress
 
@@ -60,8 +61,11 @@ def _mantel_line_label(base, stat):
 # Descriptive fit + scatter
 # =============================================================================
 def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
-                         draw_scatter=True, legend_label=None):
+                         draw_scatter=True, legend_label=None, scatter_size=8,
+                         outline=False, line_zorder=3):
     """Fit a line on (dists, corrs); plot scatter + line + ±3 SEM band.
+
+    With ``outline`` the line gets a white halo so it reads over its own cloud.
 
     The slope/r of the least-squares fit are kept as *descriptive* effect sizes
     only; significance lives in the cached Mantel p (passed via
@@ -76,7 +80,7 @@ def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
         if n > 0 and draw_scatter:
             ax.scatter(
                 dists[valid], corrs[valid],
-                color=color, alpha=0.35, s=8, edgecolors="none",
+                color=color, alpha=0.35, s=scatter_size, edgecolors="none",
                 label=f"{label_prefix} (n={n})",
                 zorder=1, rasterized=True,
             )
@@ -89,7 +93,7 @@ def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
     if draw_scatter:
         ax.scatter(
             xv, yv,
-            color=color, alpha=0.30, s=8, edgecolors="none",
+            color=color, alpha=0.30, s=scatter_size, edgecolors="none",
             zorder=1, rasterized=True,
         )
 
@@ -109,13 +113,16 @@ def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
         x_line, y_line,
         color=color,
         linewidth=PLOT_PARAMS["mean_lw"],
+        path_effects=([pe.Stroke(linewidth=PLOT_PARAMS["mean_lw"] + 2.4,
+                                 foreground="white"), pe.Normal()]
+                      if outline else None),
         label=(
             legend_label if legend_label is not None else
             f"{label_prefix} (n={n} pairs)\n"
             f"slope={res.slope:.2e}  r={res.rvalue:.3f}  (descriptive)\n"
             "descriptive fit only (no Mantel test)"
         ),
-        zorder=3,
+        zorder=line_zorder,
     )
     return True
 
@@ -241,10 +248,11 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
             if n_nn > 0:
                 ax.scatter(
                     dists[valid], corrs[valid],
-                    color=PAIR_CLASS_COLORS["NN"], alpha=0.20, s=6,
+                    color=PAIR_CLASS_COLORS["NN"], alpha=0.20, s=2,  # = split-violin dots
                     edgecolors="none", zorder=1, rasterized=True,
                 )
-        # Responder × responder (RR) pairs: blue scatter + fit line + band
+        # Responder × responder (RR) pairs: blue scatter + fit line + band,
+        # points larger than the NN ones so they stand out of the grey cloud
         rr_mask = merged_classes.get("RR")
         if rr_mask is not None and rr_mask.any():
             _fit_and_plot_subset(
@@ -253,6 +261,9 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
                 color=PAIR_CLASS_COLORS["RR"],
                 label_prefix=f"{PAIR_CLASS_LABEL['RR']} (pooled)",
                 legend_label=_mantel_line_label(PAIR_CLASS_LABEL["RR"], p_rr),
+                scatter_size=12,
+                outline=True,
+                line_zorder=4,  # over the all-cells line
             )
         # All cells pooled (RR + NN + RN): one fit line over every pair
         _fit_and_plot_subset(

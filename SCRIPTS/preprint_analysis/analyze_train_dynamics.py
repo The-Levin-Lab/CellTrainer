@@ -9,9 +9,13 @@ all cells and once for responders only:
 
   * train means, per measure: each well's mean ± SEM over its cells per train,
     and a one-sample t-test of the per-well last − first train difference.
-    The measures are height, width, and the net trend score of each (new
+    The measures are height, width, the net trend score of each (new
     running maxima − new running minima within a train), whose per-well
-    train means are also tested against 0 (no trend);
+    train means are also tested against 0 (no trend), returns (how many
+    of the train's pulses return to baseline before the width cap), and
+    anticipation (each cell's dF/F₀ z-scored over the rest after a train, read
+    10 min after the train's last response peak; trains 1..N−1 only, tested
+    against 0 like the net trend scores);
   * per-pulse height: each well's mean ± SEM over its cells, and the mean ±
     SEM across wells;
   * within-train curves: each well's mean height per pulse divided by its
@@ -42,10 +46,20 @@ from common.time_axis import response_window_frames
 
 CELL_SETS = ("all", "responders")
 METRICS = ("height", "width")
+# Per-pulse arrays kept per cell: the metrics, plus whether the trace returned
+# to baseline before the width cap (1/0, NaN for a missing pulse)
+PER_PULSE = METRICS + ("returned",)
 # Net trend score (new maxima − new minima per train) → the metric it counts
 NET_SOURCE = {"net_height": "height", "net_width": "width"}
-MEASURES = METRICS + tuple(NET_SOURCE)
-CHANCE_NET = 0.0   # no trend: new maxima and new minima equally likely
+# Per-cell arrays kept per cell set: the per-pulse ones, plus the anticipation
+# score per rest ((n_trains - 1, n_cells))
+PER_CELL = PER_PULSE + ("anticipation",)
+MEASURES = METRICS + tuple(NET_SOURCE) + ("returns", "anticipation")
+# Measures whose per-well train means are also tested against a no-effect level
+CHANCE = {"net_height": 0.0,   # no trend: new maxima and new minima equally likely
+          "net_width": 0.0,
+          "anticipation": 0.0}  # rest z-score: 0 = the rest's own mean
+ANTICIP_DELAY_MIN = 10.0   # anticipation read this long after the train's last peak
 
 
 # =============================================================================
@@ -63,18 +77,53 @@ def _eligible(cfg):
     return n_stims > 0 and n_stims % k == 0 and n_stims // k >= 2
 
 
-def _measure_well(state, exp_name, ch, cfg):
-    """Per-pulse height/width for every cell of one well, and the minutes each
-    pulse's response window, pre-stim baseline and width cap cover.
+def _anticipation(mat, col_min, stim_cols, cfg, window):
+    """Per-cell anticipation score after each train but the last, ``(n_trains - 1, n_cells)``.
 
-    Returns ``(per_stim, spans)``: ``per_stim`` maps ``"height"`` and
-    ``"width"`` to ``(n_stims, n_cells)`` arrays, ``spans`` is ``(n_stims, 3)``.
+    The rest after train t runs from the end of its last pulse's response
+    window to the next train's first pulse. Each cell's dF/F₀ is z-scored over
+    that rest, and the score is the z-score at the column nearest
+    ``ANTICIP_DELAY_MIN`` after the train's last response peak (the median
+    peak column across the well's cells). NaN when that column falls outside
+    the rest.
+    """
+    k = LEARNING_STIMS_PER_TRAIN
+    n_cells, n_cols = mat.shape
+    n_trains = len(stim_cols) // k
+    scores = np.full((n_trains - 1, n_cells), np.nan)
+    for t in range(n_trains - 1):
+        _, (win_lo, win_hi) = stim_windows(cfg, col_min, stim_cols[(t + 1) * k - 1], window)
+        win_hi = min(win_hi, n_cols)
+        seg = mat[:, win_lo:win_hi]
+        peak_col = int(np.round(np.nanmedian(
+            win_lo + np.argmax(np.where(np.isnan(seg), -np.inf, seg), axis=1))))
+        rest_lo, rest_hi = min(win_hi, n_cols - 1), int(stim_cols[(t + 1) * k])
+        a_col = int(np.argmin(np.abs(col_min - (col_min[peak_col] + ANTICIP_DELAY_MIN))))
+        if rest_hi - rest_lo < 2 or not rest_lo <= a_col < rest_hi:
+            continue
+        rest = mat[:, rest_lo:rest_hi]
+        sd = np.nanstd(rest, axis=1)
+        z = (rest[:, a_col - rest_lo] - np.nanmean(rest, axis=1)) / np.where(sd == 0, np.nan, sd)
+        scores[t] = z
+    return scores
+
+
+def _measure_well(state, exp_name, ch, cfg):
+    """Per-pulse height/width for every cell of one well, its anticipation
+    scores, and the minutes each pulse's response window, pre-stim baseline
+    and width cap cover.
+
+    Returns ``(per_stim, spans)``: ``per_stim`` maps ``"height"``,
+    ``"width"`` and ``"returned"`` to ``(n_stims, n_cells)`` arrays and
+    ``"anticipation"`` to ``(n_trains - 1, n_cells)``; ``spans`` is
+    ``(n_stims, 3)``. A pulse returned when its width is shorter than the
+    cap; a width at the cap means the trace never fell back to baseline.
     """
     per_stim = {
         m: per_stim_cell_responses(state, exp_name, ch, cfg, metric=m, signal="dff")
         for m in METRICS
     }
-    _, _, frame_cols, frame_to_col = build_signal_matrix(
+    mat, _, frame_cols, frame_to_col = build_signal_matrix(
         state, exp_name, ch, cfg, signal="dff",
     )
     col_min = column_minutes(state, exp_name, ch, frame_cols)
@@ -90,6 +139,9 @@ def _measure_well(state, exp_name, ch, cfg):
                       col_min[sc] - col_min[base[0]],
                       col_min[min(cap, last)] - col_min[sc]))
     spans = np.array(spans)
+    w = per_stim["width"]
+    per_stim["returned"] = np.where(np.isnan(w), np.nan, w < spans[:, 2:3] - 1e-9)
+    per_stim["anticipation"] = _anticipation(mat, col_min, stim_cols, cfg, window)
     return per_stim, spans
 
 
@@ -99,13 +151,24 @@ def _measure_well(state, exp_name, ch, cfg):
 def cell_train_values(key, per_stim):
     """``(n_cells, n_trains)`` per-cell value of measure ``key``.
 
-    Height and width are the mean over the train's pulses; a net trend score
-    is the train's count of new running maxima minus new running minima.
+    Height and width are the mean over the train's pulses; returns is the
+    number of the train's pulses that returned to baseline; anticipation is
+    the score of the rest after the train (no column for the last train); a
+    net trend score is the train's count of new running maxima minus new
+    running minima.
     """
     k = LEARNING_STIMS_PER_TRAIN
     if key in METRICS:
         n_stims, n_cells = per_stim[key].shape
         return np.nanmean(per_stim[key].reshape(n_stims // k, k, n_cells), axis=1).T
+    if key == "returns":
+        n_stims, n_cells = per_stim["returned"].shape
+        r = per_stim["returned"].reshape(n_stims // k, k, n_cells)
+        counts = np.nansum(r, axis=1)
+        counts[np.all(np.isnan(r), axis=1)] = np.nan
+        return counts.T
+    if key == "anticipation":
+        return per_stim["anticipation"].T
     src = per_stim[NET_SOURCE[key]]
     n_max = score_running_extremum(src, mode="max")[1]
     n_min = score_running_extremum(src, mode="min")[1]
@@ -113,27 +176,30 @@ def cell_train_values(key, per_stim):
 
 
 def _train_summary(key, per_well):
-    """Per-well train means ± SEM over cells and the replicate-level tests."""
+    """Per-cell train values, per-well train means ± SEM over cells and the
+    replicate-level tests."""
     vals = [cell_train_values(key, ps) for ps in per_well]
     means = np.vstack([np.nanmean(a, axis=0) for a in vals])   # (n_wells, n_trains)
     sems = np.vstack([[sem(a[:, t]) for t in range(a.shape[1])] for a in vals])
     diffs = means[:, -1] - means[:, 0]
-    is_net = key in NET_SOURCE
-    # Net trend scores: each train's per-well means against the no-trend level
-    p_chance = (np.array([one_sample_t_dz(means[:, t] - CHANCE_NET)["p_value"]
-                          for t in range(means.shape[1])]) if is_net else None)
+    chance = CHANCE.get(key)
+    # Net trend scores and anticipation: each train's per-well means against
+    # the no-effect level
+    p_chance = (np.array([one_sample_t_dz(means[:, t] - chance)["p_value"]
+                          for t in range(means.shape[1])]) if chance is not None else None)
     return {
+        "cell_values": vals,   # per well, (n_cells, n_trains)
         "means": means, "sems": sems, "diffs": diffs,
         "p_diff": one_sample_t_dz(diffs)["p_value"],
-        "chance": CHANCE_NET if is_net else None, "p_chance": p_chance,
+        "chance": chance, "p_chance": p_chance,
     }
 
 
-def _pulse_summary(per_well):
-    """Per-pulse height: per-well mean ± SEM over cells, then mean ± SEM across wells."""
-    heights = [ps["height"] for ps in per_well]   # each (n_stims, n_cells)
-    well_means = np.vstack([np.nanmean(h, axis=1) for h in heights])   # (n_wells, n_pulses)
-    well_sems = np.vstack([[sem(row) for row in h] for h in heights])
+def _pulse_summary(per_well, metric="height"):
+    """Per-pulse ``metric``: per-well mean ± SEM over cells, then mean ± SEM across wells."""
+    vals = [ps[metric] for ps in per_well]   # each (n_stims, n_cells)
+    well_means = np.vstack([np.nanmean(v, axis=1) for v in vals])   # (n_wells, n_pulses)
+    well_sems = np.vstack([[sem(row) for row in v] for v in vals])
     n_wells = well_means.shape[0]
     return {
         "well_means": well_means, "well_sems": well_sems,
@@ -165,13 +231,14 @@ def _cell_set_bundle(per_stim_all, masks, n_trains, cells):
     per_well = []
     for per_stim, mask in zip(per_stim_all, masks):
         cols = slice(None) if cells == "all" else np.flatnonzero(mask)
-        per_well.append({m: per_stim[m][:, cols] for m in METRICS})
+        per_well.append({m: per_stim[m][:, cols] for m in PER_CELL})
     pulses = _pulse_summary(per_well)
     return {
         "n_cells": [int(ps["height"].shape[1]) for ps in per_well],
         "per_stim": per_well,
         "train_means": {key: _train_summary(key, per_well) for key in MEASURES},
         "pulses": pulses,
+        "pulses_width": _pulse_summary(per_well, "width"),
         "within_train": _within_train_summary(pulses["well_means"], n_trains),
     }
 
@@ -192,7 +259,7 @@ def _print_summary(exp_name, data):
         print(f"  {exp_name} [{cells}, n = {b['n_cells']}]")
         for key in MEASURES:
             s = b["train_means"][key]
-            line = f"    {key:11s} T{data['n_trains']}−T1 p {s['p_diff']:.3f}"
+            line = f"    {key:12s} T{s['means'].shape[1]}−T1 p {s['p_diff']:.3f}"
             if s["p_chance"] is not None:
                 line += "   vs 0: " + ", ".join(
                     f"T{t + 1} {m:+.2f} p={p:.3f}"

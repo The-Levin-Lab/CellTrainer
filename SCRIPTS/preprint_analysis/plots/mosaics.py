@@ -45,6 +45,8 @@ mosaics are unchanged):
   (default ``PLOT_PARAMS["axis_label_fontsize"]`` = 8).
 * ``box_aspect`` — ``{mosaic_key: float}`` forcing the axes box height/width
   ratio (1.0 = square; >1 = taller & narrower, visually squishing the x-axis).
+* ``replicate_colors`` — ``{mosaic_key: [color, ...]}`` drawing that cell's
+  per-replicate lines in this palette instead of ``PLOT_PARAMS["replicate_greens"]``.
 * ``markersize`` — ``{mosaic_key: pt}`` resizing every data marker the render
   function drew in that cell (error-bar caps are not markers and keep size).
 * ``xtick_fontsize`` —``{mosaic_key: pt}`` resizing that cell's x-tick labels
@@ -120,101 +122,75 @@ MOSAICS = {
             "d": ("dff_mean_pooled_responders", {}),
         },
     },
-    # c2c12 2×2 overview
+    # c2c12 overview: corr + PCA on top, violins across the full bottom row
     "c2c12_corr_pca_responses": {
         "preprint_fig": 6,
-        "layout": [["a", "b"], ["c", "d"]],
+        "layout": [["a", "b"], ["c", "c"]],
         "figsize": (9.5, 6.5),
         "gridspec_kw": {"width_ratios": [1.6, 1.0]},
-        "box_aspect": {"b": 1.0, "d": 1.0},
-        "titles": {
-            "c": "Single cell responses to each stimulus",
-            "d": "Mean height",
-        },
-        "ylabels": {
-            "c": "Response peak height (max - baseline)",
-            "d": "Height (dF/F₀)",
-        },
-        # Panel D replicate legend top left, just below the significance bracket
-        "legend_loc": {"c": "upper left", "d": "upper left"},
-        "legend_anchor": {"d": (0.0, 0.76)},
-        "legend_ncol": {"c": 2},
-        "legend_markerscale": {"d": 0.6},
-        "xtick_fontsize": {"c": PLOT_PARAMS["tick_fontsize"]},
+        "box_aspect": {"b": 1.0},
+        # Full-width C: smaller axes-fraction offset keeps its letter under A's
+        "panel_label_x": {"c": -0.07},
+        "titles": {"c": "Single cell responses to each stimulus"},
+        "ylabels": {"c": "Peak height (dF/F₀)"},
         "cells": {
             "a": ("corr_vs_dist_combined_pearson", {}),
             "b": ("pooled_pca_only", {}),
             "c": ("response_violin_split", {"metric": "height"}),
-            # Cadence-matched train means, all cells (analyze_train_dynamics.py);
-            # same panel as Figure 7E
-            "d": ("train_dyn_height", {"subset_suffix": ""}),
         },
     },
-    # c2c12 cadence-matched train dynamics (analyze_train_dynamics.py). Left
-    # half all cells, right half responders-only; rows run per pulse -> train
-    # means -> within-train curves -> within-train net trend scores
+    # c2c12 cadence-matched train dynamics (analyze_train_dynamics.py),
+    # responders only. Height beside width per pulse on top; below, the train
+    # means and returns to baseline, with each net trend score under its train
+    # mean and the anticipation last
     "c2c12_train_dynamics": {
         "preprint_fig": 7,
-        # Two halves; the train-mean pairs are nested so each pair is spaced
-        # by its own labels, not by the halves' shared column margins
+        # One column; each block is its own sub-mosaic so its panels are
+        # spaced by their own labels. The train-mean block is one 3-column grid
+        # so F/G line up under C/D
         "layout": [
-            ["a", "b"],
-            ["c", "d"],
-            [[["e", "f"]], [["g", "h"]]],
-            ["i", "j"],
-            [[["k", "l"]], [["m", "n"]]],
+            [[["a", "b"]]],
+            [[["c", "d", "e"], ["f", "g", "h"]]],
         ],
-        # Nested rows lose height to their own titles/labels; give it back
-        "gridspec_kw": {"height_ratios": [1.0, 1.0, 1.3, 1.0, 1.3]},
-        "figsize": (PLOT_PARAMS["width_full"], 9.5),
+        "gridspec_kw": {"height_ratios": [1.0, 2.0]},
+        "figsize": (PLOT_PARAMS["width_full"], 6.8),
         "experiments": ["c2c12_dmso_09APR26"],
         "titles": {
-            "a": "All cells: mean of wells",
-            "b": "Responders-only: mean of wells",
-            "c": "All cells: each well",
-            "d": "Responders-only: each well",
-            "e": "Mean height", "f": "Mean width",
-            "g": "Mean height", "h": "Mean width",
-            "i": "All cells: within-train curves",
-            "j": "Responders-only: within-train curves",
-            "k": "Net height", "l": "Net width",
-            "m": "Net height", "n": "Net width",
+            "a": "Responders-only: height",
+            "b": "Responders-only: width",
+            "c": "Mean height", "d": "Mean width", "e": "Returns",
+            "f": "Net height", "g": "Net width",
+            "h": "Anticipation",
         },
         "ylabels": {
-            "a": "Height (dF/F₀)", "b": "Height (dF/F₀)",
-            "c": "Height (dF/F₀)", "d": "Height (dF/F₀)",
-            "e": "Height (dF/F₀)", "g": "Height (dF/F₀)",
-            "f": "Width (min)", "h": "Width (min)",
-            "i": "Height / pulse 1", "j": "Height / pulse 1",
-            "k": "New max − new min", "l": "New max − new min",
-            "m": "New max − new min", "n": "New max − new min",
+            "a": "Height (dF/F₀)", "b": "Width (min)",
+            "c": "Height (dF/F₀)", "d": "Width (min)",
+            "e": "Cells (%)",
+            "f": "New max − new min", "g": "New max − new min",
+            "h": "Rest z at +10 min",
         },
-        # Narrow train-mean panels: bare train numbers, letters clear of the titles
-        "xticklabels": {k: ["1", "2", "3"] for k in "efghklmn"},
-        "panel_label_x": {k: -0.4 for k in "efghklmn"},
-        "markersize": {k: 5 for k in "efghklmn"},
-        # One replicate legend (panel C, one row in room made below the data)
-        # and one train legend (panel I)
-        "hide_legend": ["d", "e", "f", "g", "h", "j", "k", "l", "m", "n"],
-        "legend_loc": {"c": "lower right"},
-        "legend_ncol": {"c": 3},
-        "ylims": {"c": (0.015, 0.18)},
-        "share_ylim": ["i", "j"],
+        # Train-mean panels: bare train numbers (anticipation has one rest
+        # per train but the last); letters clear of the titles
+        "xticklabels": {**{k: ["1", "2", "3"] for k in "cdefg"},
+                        "h": ["1", "2"]},
+        "panel_label_x": {k: -0.3 for k in "cdefgh"},
+        # Replicates in the train blues, Rep 1 darkest like the greens
+        "replicate_colors": {k: PLOT_PARAMS["train_colors"][::-1] for k in "abcdefgh"},
+        # One replicate legend (panel A)
+        "hide_legend": ["b", "c", "d", "e", "f", "g", "h"],
+        "legend_loc": {"a": "lower right"},
+        "legend_ncol": {"a": 3},
+        # Room below the data for panel A's one-row legend
+        "ylims": {"a": (0.0, 1.0)},
         "cells": {
-            "a": ("train_dyn_pulse_mean", {"subset_suffix": ""}),
-            "b": ("train_dyn_pulse_mean", {"subset_suffix": "_responders"}),
-            "c": ("train_dyn_pulse_wells", {"subset_suffix": ""}),
-            "d": ("train_dyn_pulse_wells", {"subset_suffix": "_responders"}),
-            "e": ("train_dyn_height", {"subset_suffix": ""}),
-            "f": ("train_dyn_width", {"subset_suffix": ""}),
-            "g": ("train_dyn_height", {"subset_suffix": "_responders"}),
-            "h": ("train_dyn_width", {"subset_suffix": "_responders"}),
-            "i": ("train_dyn_within_train", {"subset_suffix": ""}),
-            "j": ("train_dyn_within_train", {"subset_suffix": "_responders"}),
-            "k": ("train_dyn_net_height", {"subset_suffix": ""}),
-            "l": ("train_dyn_net_width", {"subset_suffix": ""}),
-            "m": ("train_dyn_net_height", {"subset_suffix": "_responders"}),
-            "n": ("train_dyn_net_width", {"subset_suffix": "_responders"}),
+            "a": ("train_dyn_pulse_wells", {"subset_suffix": "_responders"}),
+            "b": ("train_dyn_pulse_wells_width", {"subset_suffix": "_responders"}),
+            "c": ("train_dyn_height_cells", {"subset_suffix": "_responders"}),
+            "d": ("train_dyn_width_cells", {"subset_suffix": "_responders"}),
+            "e": ("train_dyn_returns_cells", {"subset_suffix": "_responders"}),
+            "f": ("train_dyn_net_height_bars", {"subset_suffix": "_responders"}),
+            "g": ("train_dyn_net_width_bars", {"subset_suffix": "_responders"}),
+            "h": ("train_dyn_anticipation_bars", {"subset_suffix": "_responders"}),
         },
     },
     # Cross-experiment responder overview:
@@ -229,6 +205,7 @@ MOSAICS = {
         # Preprint Fig 8: A is the chamber images; B–E run down each column
         "panel_letters": {"a": "B", "c": "C", "b": "D", "d": "E"},
         "panel_label_x": {"b": -0.05, "d": -0.05},
+        "legend_loc": {"b": "upper right", "d": "upper right"},
         "ylabels": {
             "a": "fluorescence", "b": "fluorescence",
             "c": "fluorescence", "d": "fluorescence",
@@ -272,7 +249,7 @@ MOSAICS = {
         # Preprint Fig 9: A–B are schematics; Pair 1 (chambers A, B) is C–D,
         # Pair 2 (chambers C, D) is E–F
         "panel_letters": {"a": "C", "c": "D", "b": "E", "d": "F"},
-        "legend_loc": {"b": "lower right", "d": "lower right"},
+        "legend_loc": {"b": "upper right", "d": "upper right"},
         "cells": {
             "a": ("nrk_hardware_log", {"ch": "channel 1 A"}),
             "b": ("nrk_hardware_log", {"ch": "channel 1 C"}),
@@ -418,7 +395,12 @@ def build_mosaic(name, exp_name):
         spec_key, match = cell[0], cell[1]
         cell_exp = cell[2] if len(cell) > 2 else exp_name
         spec, payload, fill = _find_instance(cell_exp, spec_key, match)
-        spec.render(axd[mkey], payload, spec, fill=fill)
+        greens = PLOT_PARAMS["replicate_greens"]
+        PLOT_PARAMS["replicate_greens"] = m.get("replicate_colors", {}).get(mkey, greens)
+        try:
+            spec.render(axd[mkey], payload, spec, fill=fill)
+        finally:
+            PLOT_PARAMS["replicate_greens"] = greens
         if mkey in titles:
             axd[mkey].set_title(
                 titles[mkey], fontsize=PLOT_PARAMS["title_fontsize"],

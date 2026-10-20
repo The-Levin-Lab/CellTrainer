@@ -125,19 +125,19 @@ leaving out the rest periods; none sets it now.
 DMSO experiment twice, all cells (`pooled_response_violin_height_dff`) and
 responders only (`pooled_response_violin_height_dff_responders`);
 `pooled_response_violin_height_dff_split` sets the two against each other
-(all cells grey on the left, responders on the right, every cell as a black
-point down the middle behind the responders' box + mean).
-Preprint v2 Figure 6C is the split violin.
+(all cells grey on the left, responders blue on the right, each with its
+cells as dots, the responders' median + mean on their half, stimuli grouped
+into trains as in the train-dynamics figures).
+Preprint v2 Figure 6C is the split violin, spanning the figure's full bottom
+row.
 
 `analyze_train_dynamics.py` summarises the per-pulse responses with the wells
 as replicates, for all cells and for responders only: per-well train means of
-height, width and their net trend scores (new maxima − new minima), height per
-pulse, and within-train curves (height / pulse 1). `plots/train_dynamics.py`
+height, width and their net trend scores (new maxima − new minima), height and
+width per pulse, and within-train curves (height / pulse 1). `plots/train_dynamics.py`
 renders them; the train-mean panels reuse the preprint-v1 Figure 6D renderer,
-`plots/response_violins.render_train_means`. Preprint v2 Figure 6D is the
-all-cells train-mean height (`train_dyn_height`, no subset; also Figure 7E), and
-preprint v2 Figure 7 (mosaic `c2c12_train_dynamics`) holds all 14
-train-dynamics panels. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
+`plots/response_violins.render_train_means`. Preprint v2 Figure 7 (mosaic `c2c12_train_dynamics`) holds the 8
+responders-only train-dynamics panels. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
 defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
 `run_aggregate_plots.sh`.
 

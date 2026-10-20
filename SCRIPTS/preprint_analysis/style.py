@@ -80,6 +80,12 @@ PLOT_PARAMS = {
     "violin_edge": "#3782d3",
     "violin_face_all": "#cccccc",     # split violin, all-cells half
     "violin_edge_all": "#777777",
+    # Split violin (all cells | responders), in the train-dynamics palette
+    "split_all_violin": "#e6e6e6",
+    "split_all_dot": "#8c8c8c",
+    "split_resp_violin": "#c6dbef",
+    "split_resp_dot": "#4292c6",
+    "split_mean_color": "#08306b",
     "median_color": "#1aa821",
     "mean_marker_color": "#ed0d0d",
     "scatter_color": "#222222",
@@ -109,6 +115,18 @@ PLOT_PARAMS = {
     "train_gap": 0.8,                 # extra x spacing between trains in per-pulse plots
     "rest_color": "#ececec",          # shading of the rest between trains
     "rest_label_color": "#777777",
+    "rest_label_fontsize": FONT_TICK - 1,
+    # Train-mean SuperPlots: every cell behind the per-well means
+    "superplot_violin_color": "#e6e6e6",
+    "superplot_violin_width": 0.8,
+    "superplot_jitter": 0.18,         # half-width of the cells' x jitter
+    "superplot_dot_size": 4,
+    "superplot_dot_alpha": 0.55,
+    "superplot_mean_markersize": 6,
+    # Returns stacked bars: 5/5, 4/5, <=3/5 returned, dark -> light grey
+    "returns_bin_colors": ["#4d4d4d", "#a6a6a6", "#dedede"],
+    "returns_bar_width": 0.7,
+    "train_bar_group_width": 0.8,     # x span of one train's per-well bars
     "profile_lw": 1.6,
     "profile_markersize": 4,
 }

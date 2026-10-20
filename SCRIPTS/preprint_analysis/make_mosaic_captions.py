@@ -18,7 +18,8 @@ from common.stats import holm_correction
 from common.stim_helpers import train_spacing_min   
 from plots._base import sig_stars, title_of, xlabel_of, ylabel_of   
 from plots.mosaics import MOSAICS, _find_instance, mosaic_filename, panel_letter   
-from plots.response_violins import _SPLIT_LOG_YMIN   
+from plots.response_violins import _SPLIT_LOG_YMIN
+from plots.train_dynamics import returns_shares   
 
 def _known_experiments():
     cache_root = os.path.join(OUT_ROOT, "analysis_cache")
@@ -100,9 +101,17 @@ def _facts_dff_pooled(payload, fill, spec):
 
 
 def _facts_pca(payload, fill, spec):
+    if payload.get("responder_mask") is None:
+        colouring = "single colour (no clustering applied)."
+    else:
+        colouring = (
+            f"blue = responders ({fill['n_responders']}), grey = "
+            f"non-responders ({fill['n_cells'] - fill['n_responders']}). "
+            "The PCA is fitted to all cells; responder status only sets the "
+            "colour (no clustering applied).")
     facts = [
         f"PCA of {fill['n_cells']} cells, {fill['ch_label']}; one point per "
-        "cell, single colour (no clustering applied).",
+        f"cell, {colouring}",
         f"PC 1 explains {fill['evr0_pct']:.1f}% of variance; "
         f"PC 2 explains {fill['evr1_pct']:.1f}%.",
     ]
@@ -235,16 +244,19 @@ def _facts_violin_split(payload, fill, spec):
         f"({fill['y_label'].strip()}), pooled across {fill['n_channels']} "
         "channels.",
         f"Metric: {fill['title_core']}.",
-        f"{len(payload['violin_data'])} stimuli, onsets (min): {onsets}.",
+        f"{len(payload['violin_data'])} stimuli, onsets (min): {onsets}"
+        + (f"; grouped into trains of {payload['n_per_train']}, rests shaded."
+           if payload.get("n_per_train") else "."),
         f"Left half-violin (grey) = all cells ({', '.join(map(str, n_all))} "
         "per stimulus); right half-violin (blue) = responders only "
         f"({', '.join(map(str, n_resp))} per stimulus, "
         f"{fill['n_total_responders']} of {fill['n_total_cells']} cells).",
         "Each half-violin = kernel density, scaled to the same maximum "
         "width; the halves show shape, not cell count.",
-        "Black points down the middle = every cell (all cells, jittered).",
-        "Centred notched box = responders' median + IQR; horizontal marker "
-        "= responders' mean.",
+        "Dots = single cells, jittered within their half (grey: all cells; "
+        "blue: responders).",
+        "On the responders' half: black tick = median; navy diamond = mean, "
+        "joined within each train.",
     ]
     if payload.get("log_y"):
         all_v = np.concatenate(payload["violin_data"])
@@ -255,7 +267,7 @@ def _facts_violin_split(payload, fill, spec):
             f"Heights ≤ 0 cannot be shown: {int((all_v <= 0).sum())} of "
             f"{all_v.size} cell×stimulus values ({int((resp_v <= 0).sum())} "
             f"of {resp_v.size} responder values) are left out of the violins, "
-            "points, box and mean."
+            "points, median and mean."
             + (f" Axis starts at {_SPLIT_LOG_YMIN:g}, hiding {n_hidden} further positive "
                "value(s)." if n_hidden else ""))
     return "Per-stimulus response violins, all cells vs responders", facts
@@ -272,7 +284,7 @@ def _facts_avg_peak_stim8(payload, fill, spec):
     grid = payload["grid"]
     facts = [
         f"Mean response to stimulus #8 ({fill['cell_line']}); mean ± 3 SEM "
-        f"over {fill['n_seg']} responder cell segments "
+        f"over {fill['n_seg']} responders "
         f"(pooled over {fill['n_channels']} channel(s)).",
         f"x-axis = time since stimulus onset, {grid.min():.0f}–"
         f"{grid.max():.0f} min.",
@@ -330,10 +342,74 @@ def _facts_train_dyn_means(payload, fill, spec):
     return "Cadence-matched train means", facts
 
 
+def _facts_train_dyn_returns(payload, fill, spec):
+    title, facts = _facts_train_dyn_means(payload, fill, spec)
+    facts.append(
+        "Returns = pulses of the train (of 5) whose trace falls back to its "
+        "pre-stim baseline before the width cap; a pulse that never does is "
+        "counted as not returned (its width sits at the cap).")
+    return title, facts
+
+
+def _facts_train_dyn_superplot(payload, fill, spec):
+    title, facts = _facts_train_dyn_means(payload, fill, spec)
+    n = ", ".join(str(len(v)) for v in payload["cell_values"])
+    facts[0] = (
+        f"{fill['cells_label']} (n = {n} per well); each cell's mean over the "
+        "train's pulses as a dot in its well's colour over a grey violin of all "
+        "cells; large markers = each well's mean, joined across trains.")
+    return title, facts
+
+
+def _facts_train_dyn_bars(payload, fill, spec, base=None):
+    title, facts = (base or _facts_train_dyn_means)(payload, fill, spec)
+    means = np.asarray(payload["chan_train_means"], dtype=float)
+    group = "rest" if base is _facts_train_dyn_anticipation else "train"
+    facts[0] = (
+        f"{fill['cells_label']}; per {group}, one bar per well (replicate), mean "
+        f"± SEM over its cells, {means.shape[0]} wells × {means.shape[1]} {group}s.")
+    return title, facts
+
+
+def _facts_train_dyn_returns_stack(payload, fill, spec):
+    title, facts = _facts_train_dyn_returns(payload, fill, spec)
+    shares = returns_shares(payload["cell_values"], payload["n_per_train"]) * 100
+    means = np.asarray(payload["chan_train_means"], dtype=float).mean(axis=0)
+    facts[0] = (
+        f"{fill['cells_label']}; share of cells whose pulses returned 5/5, 4/5 "
+        "or ≤3/5 times in the train, each well's shares averaged across the "
+        f"{len(payload['cell_values'])} wells. Per train (5/5, 4/5, ≤3/5 %): "
+        + "; ".join(f"T{t + 1} " + " / ".join(f"{v:.0f}" for v in shares[:, t])
+                    for t in range(shares.shape[1]))
+        + ". Mean returns per cell, mean across wells: "
+        + ", ".join(f"T{t + 1} {m:.2f}" for t, m in enumerate(means)) + ".")
+    facts[1] = "Tested on the per-well mean returns. " + facts[1]
+    return title, facts
+
+
+def _facts_train_dyn_anticipation(payload, fill, spec):
+    no_chance = {k: v for k, v in payload.items() if k not in ("chance", "p_chance")}
+    title, facts = _facts_train_dyn_means(no_chance, fill, spec)
+    means = np.asarray(payload["chan_train_means"], dtype=float)
+    per_rest = ", ".join(
+        f"after train {t + 1} = {m:+.2f} (p = {pc:.3g})"
+        for t, (m, pc) in enumerate(zip(means.mean(axis=0), payload["p_chance"])))
+    facts.append(
+        "Anticipation = each cell's dF/F₀ z-scored over the rest after a train "
+        "(end of the last pulse's response window to the next train's first "
+        "pulse), read 10 min after the train's last response peak (median peak "
+        "time across the well's cells). x = the train the rest follows; the "
+        "last train has no rest after it. Dashed line = the rest's own mean "
+        f"(0). Mean across wells, each tested against 0 (one-sample t, "
+        f"two-sided): {per_rest}; star over a train = p < 0.05.")
+    return "Anticipation", facts
+
+
 def _facts_train_dyn_pulse_wells(payload, fill, spec):
     k = payload["n_per_train"]
+    metric = payload.get("metric", "height")
     facts = [
-        f"{fill['cells_label']}; height per pulse, one line per well, mean ± "
+        f"{fill['cells_label']}; {metric} per pulse, one line per well, mean ± "
         f"SEM over its cells (n = {', '.join(map(str, payload['n_cells']))} "
         "per well).",
         "Dotted line joins the last pulse of a train to the first pulse of "
@@ -345,7 +421,7 @@ def _facts_train_dyn_pulse_wells(payload, fill, spec):
             for t in range(len(spans) // k))
         facts.append(f"Well {ch_i + 1} minutes covered (response window / "
                      f"baseline / width cap): {per_train}.")
-    return "Cadence-matched height per pulse", facts
+    return f"Cadence-matched {metric} per pulse", facts
 
 
 def _facts_train_dyn_pulse_mean(payload, fill, spec):
@@ -401,7 +477,17 @@ FACTS_BY_SPEC = {
     "train_dyn_width": _facts_train_dyn_means,
     "train_dyn_net_height": _facts_train_dyn_means,
     "train_dyn_net_width": _facts_train_dyn_means,
+    "train_dyn_returns": _facts_train_dyn_returns,
+    "train_dyn_height_cells": _facts_train_dyn_superplot,
+    "train_dyn_width_cells": _facts_train_dyn_superplot,
+    "train_dyn_returns_cells": _facts_train_dyn_returns_stack,
+    "train_dyn_net_height_bars": _facts_train_dyn_bars,
+    "train_dyn_net_width_bars": _facts_train_dyn_bars,
+    "train_dyn_anticipation_bars": lambda payload, fill, spec: _facts_train_dyn_bars(
+        payload, fill, spec, base=_facts_train_dyn_anticipation),
+    "train_dyn_anticipation": _facts_train_dyn_anticipation,
     "train_dyn_pulse_wells": _facts_train_dyn_pulse_wells,
+    "train_dyn_pulse_wells_width": _facts_train_dyn_pulse_wells,
     "train_dyn_pulse_mean": _facts_train_dyn_pulse_mean,
     "train_dyn_within_train": _facts_train_dyn_within,
 }
@@ -419,9 +505,8 @@ OVERVIEWS = {
         "panel A (schematic) is not generated here."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
-        "row; the single-cell response violins (all cells vs responders) and "
-        "the all-cells mean height per train (wells as replicates) on the "
-        "bottom."),
+        "row; the single-cell response violins (all cells vs responders) "
+        "across the full bottom row."),
     "dmso_responder_overview": (
         "Cross-experiment DMSO responder overview: one cell line per row — "
         "the pooled responder-mean trace (left) beside its mean response to "
@@ -442,10 +527,10 @@ OVERVIEWS = {
         "Pearson-r vs distance scatter (right). Rows: channel 1 chambers A, C "
         "then channel 2 chambers B, D. No shared y-scale."),
     "c2c12_train_dynamics": (
-        "C2C12 train dynamics, wells as replicates. Left half all cells, "
-        "right half responders only. Height per pulse (A–D), train means of "
-        "height and width (E–H), within-train curves (I, J), net trend "
-        "scores (K–N). Panel E is also Figure 6D."),
+        "C2C12 train dynamics, responders only, wells as replicates. Height "
+        "(A) and width (B) per pulse for each well; train means of height and "
+        "width over every cell (C, D); share of cells by returns to baseline "
+        "(E); net trend scores (F, G) and anticipation (H), one bar per well."),
     "c2c12_pulse_profiles": (
         "C2C12 height per pulse, mean across the three wells: "
         "all cells (top) over responders only (bottom)."),
@@ -484,9 +569,19 @@ def _flat_keys(row):
             yield k
 
 
+def _sketch_rows(layout):
+    """Printed rows of a layout; a row that is one nested sub-mosaic of several
+    rows expands into those rows."""
+    for row in layout:
+        if len(row) == 1 and isinstance(row[0], list) and len(row[0]) > 1:
+            yield from _sketch_rows(row[0])
+        else:
+            yield list(_flat_keys(row))
+
+
 def _layout_sketch(m):
     """One line per layout row; a panel spanning several columns shows once."""
-    rows = [list(_flat_keys(row)) for row in m["layout"]]
+    rows = list(_sketch_rows(m["layout"]))
     return "\n".join(
         "  " + "".join(f"[{panel_letter(m, k)}]" if k != "." else "[ ]"
                        for i, k in enumerate(row) if i == 0 or k != row[i - 1])

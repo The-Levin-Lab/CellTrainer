@@ -62,6 +62,7 @@ _add("pooled_pca_only", FigureSpec(
     title="PCA: PC1 vs PC2",
     xlabel="PC 1 ({evr0_pct:.1f}% var)", ylabel="PC 2 ({evr1_pct:.1f}% var)",
     suptitle="{exp_name} / {ch_label} — PCA (no clustering, n={n_cells})",
+    legend={"responders": "Responders", "non_responders": "Non-responders"},
 ))
 
 
@@ -74,7 +75,7 @@ _add("average_peak_responders_stim8", FigureSpec(
     title="Mean response to stimulus #8 ({cell_line})",
     xlabel="Time since stimulus onset (min)", ylabel="dF/F₀",
     legend={"band": "Mean ± 3 SEM",
-            "mean": "Average peak (n={n_seg} responder cell segments)"},
+            "mean": "Average peak (n={n_seg} responders)"},
 ))
 
 
@@ -125,7 +126,7 @@ _add("response_violin_split", FigureSpec(
 # =============================================================================
 # Cadence-matched train dynamics  (plots/train_dynamics.py) — DMSO experiments
 # =============================================================================
-# Train means reuse the Figure 6D renderer (plots/response_violins.py)
+# Train means reuse the preprint-v1 Figure 6D renderer (plots/response_violins.py)
 _SUP_TRAIN_DYN = "{exp_name} ({cells_label}) — cadence-matched trains, mean ± SEM over cells"
 _LEGEND_TRAIN_DYN = {"rep": "Rep {rep_num}", "chance": "No trend"}
 
@@ -157,11 +158,60 @@ _add("train_dyn_net_width", FigureSpec(
     xlabel="Stimulus train", ylabel="New width maxima − minima per train",
     suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
 ))
+_add("train_dyn_returns", FigureSpec(
+    id="train_dynamics_returns{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_violins.render_train_means,
+    title="Returns to baseline",
+    xlabel="Stimulus train", ylabel="Pulses returning to baseline per train",
+    suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
+))
+_add("train_dyn_anticipation", FigureSpec(
+    id="train_dynamics_anticipation{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_violins.render_train_means,
+    title="Anticipation",
+    xlabel="Rest after train", ylabel="Rest z-score 10 min after last peak",
+    suptitle=_SUP_TRAIN_DYN,
+    legend={"rep": "Rep {rep_num}", "chance": "Rest mean"},
+))
+for _measure, _title, _ylabel, _render in (
+    ("height", "Height", "Response height (dF/F₀, max − baseline)",
+     _train_dyn.render_train_superplot),
+    ("width", "Width", "Response width (min)", _train_dyn.render_train_superplot),
+    ("returns", "Returns to baseline", "Cells (%) by pulses returning to baseline",
+     _train_dyn.render_returns_stack),
+):
+    _add(f"train_dyn_{_measure}_cells", FigureSpec(
+        id=f"train_dynamics_{_measure}_cells{{subset_suffix}}", analysis="train_dynamics",
+        scope="experiment", render=_render,
+        title=_title, xlabel="Stimulus train", ylabel=_ylabel,
+        suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
+    ))
+for _measure, _title, _xlabel, _ylabel, _legend in (
+    ("net_height", "Net height", "Stimulus train", "New maxima − new minima per train",
+     _LEGEND_TRAIN_DYN),
+    ("net_width", "Net width", "Stimulus train", "New width maxima − minima per train",
+     _LEGEND_TRAIN_DYN),
+    ("anticipation", "Anticipation", "Rest after train", "Rest z-score 10 min after last peak",
+     {"rep": "Rep {rep_num}", "chance": "Rest mean"}),
+):
+    _add(f"train_dyn_{_measure}_bars", FigureSpec(
+        id=f"train_dynamics_{_measure}_bars{{subset_suffix}}", analysis="train_dynamics",
+        scope="experiment", render=_train_dyn.render_train_bars,
+        title=_title, xlabel=_xlabel, ylabel=_ylabel,
+        suptitle=_SUP_TRAIN_DYN, legend=_legend,
+    ))
 _add("train_dyn_pulse_wells", FigureSpec(
     id="train_dynamics_pulse_profile_wells{subset_suffix}", analysis="train_dynamics",
     scope="experiment", render=_train_dyn.render_pulse_profile,
     title="Height per pulse",
     xlabel="Pulse within train", ylabel="Response height (dF/F₀, max − baseline)",
+    suptitle=_SUP_TRAIN_DYN, legend={"line": "Rep {rep_num}"},
+))
+_add("train_dyn_pulse_wells_width", FigureSpec(
+    id="train_dynamics_pulse_profile_wells_width{subset_suffix}", analysis="train_dynamics",
+    scope="experiment", render=_train_dyn.render_pulse_profile,
+    title="Width per pulse",
+    xlabel="Pulse within train", ylabel="Response width (min)",
     suptitle=_SUP_TRAIN_DYN, legend={"line": "Rep {rep_num}"},
 ))
 _add("train_dyn_pulse_mean", FigureSpec(

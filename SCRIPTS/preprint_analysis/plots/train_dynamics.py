@@ -3,11 +3,21 @@
 Reads ``analysis_cache/<exp>/train_dynamics.pkl`` (written by
 ``analyze_train_dynamics.py``). Every figure is single-axis:
 
-  * train means per measure (height, width and their net trend scores), drawn
-    by ``plots.response_violins.render_train_means`` (the Figure 6D renderer)
-    with error bars and, for the net trend scores, the no-trend line;
-  * ``render_pulse_profile`` — height per pulse, grouped by train with the
-    rests shaded; one line per well, or the mean across wells;
+  * train means per measure (height, width, their net trend scores, the
+    number of pulses per train that return to baseline, and the anticipation
+    score of the rest after each train), drawn
+    by ``plots.response_violins.render_train_means`` (the preprint-v1
+    Figure 6D renderer) with error bars and, for the net trend scores and
+    anticipation, the no-effect line;
+  * ``render_train_superplot`` — the same train means over the per-cell
+    values they summarise: a violin of every cell per train, each cell as a
+    dot in its well's colour, and each well's mean joined across trains;
+  * ``render_train_bars`` — the same train means as one bar per well,
+    grouped by train;
+  * ``render_returns_stack`` — the share of cells whose pulses returned to
+    baseline 5, 4 or at most 3 times per train, one stacked bar per train;
+  * ``render_pulse_profile`` — height (or width) per pulse, grouped by train
+    with the rests shaded; one line per well, or the mean across wells;
   * ``render_within_train_curves`` — height / pulse 1 of the train against
     pulse number, one curve per train, with the curve-shape test's stars at
     each curve's end.
@@ -17,6 +27,7 @@ Every figure is made for all cells and for responders only (file suffix
 """
 import numpy as np
 
+from plots.response_violins import draw_chance_stars, draw_train_bracket
 from plots._base import (
     PLOT_PARAMS,
     clean_axes,
@@ -34,6 +45,15 @@ CELL_SETS = [
     ("all", "", "All cells"),
     ("responders", "_responders", "Responders-only"),
 ]
+
+# Train means also drawn over their per-cell values
+SUPERPLOT_MEASURES = ("height", "width", "returns")
+# Train means also drawn as grouped bars, one per well (discrete per-cell scores)
+BAR_MEASURES = ("net_height", "net_width", "anticipation")
+
+# Returns-per-train bins, top to bottom of the stacked bars: (pulses that
+# did NOT return, low, high), label
+RETURNS_BINS = [(0, 0, "5/5"), (1, 1, "4/5"), (2, 5, "≤3/5")]
 
 # Train-group geometry in the per-pulse plots
 _REST_PAD = 0.45        # x distance of the rest shading from the nearest pulse
@@ -64,14 +84,14 @@ def _draw_train_groups(ax, pulse_x, n_per_train):
             lo, hi = pulse_x[t * n_per_train - 1] + _REST_PAD, grp[0] - _REST_PAD
             ax.axvspan(lo, hi, color=P["rest_color"], linewidth=0, zorder=0)
             ax.text((lo + hi) / 2, 0.97, "rest", transform=ax.get_xaxis_transform(),
-                    ha="center", va="top", fontsize=P["tick_fontsize"],
+                    ha="center", va="top", fontsize=P["rest_label_fontsize"],
                     color=P["rest_label_color"], style="italic")
     ax.set_xticks(pulse_x)
     ax.set_xticklabels([str(i % n_per_train + 1) for i in range(len(pulse_x))])
 
 
 def render_pulse_profile(ax, payload, spec, *, fill):
-    """Height per pulse, grouped by train, one line per row of ``payload["means"]``.
+    """Height or width per pulse, grouped by train, one line per row of ``payload["means"]``.
 
     ``means`` / ``errs`` are ``(n_lines, n_pulses)``: one row per well (green
     replicate ramp) or a single row for the mean across wells. A dotted line
@@ -112,6 +132,144 @@ def render_pulse_profile(ax, payload, spec, *, fill):
     ax.set_ylim(y0, y1 + (y1 - y0) * _HEADROOM)
     if ax.get_legend_handles_labels()[0]:
         ax.legend(fontsize=P["legend_fontsize"], loc="lower right");
+
+
+def render_train_superplot(ax, payload, spec, *, fill):
+    """Train means as a SuperPlot: per-cell values behind the per-well means.
+
+    ``cell_values`` holds one ``(n_cells, n_trains)`` array per well. Each
+    train gets a grey violin of every cell, the cells as dots in their well's
+    colour, and each well's mean as a large marker joined across trains. The
+    first→last bracket is the replicate-level test (``train_p``) and, with a
+    ``chance`` level, a dashed line marks it and a star over a train its
+    ``p_chance``, as in ``render_train_means``.
+    """
+    P = PLOT_PARAMS
+    clean_axes(ax)
+    wells = [np.asarray(v, dtype=float) for v in payload["cell_values"]]
+    n_tr = wells[0].shape[1]
+    train_x = np.arange(n_tr)
+    colors = P["replicate_greens"]
+    rng = np.random.default_rng(0)
+    for t in train_x:
+        pooled = np.concatenate([w[:, t] for w in wells])
+        pooled = pooled[np.isfinite(pooled)]
+        if np.ptp(pooled) > 0:
+            body = ax.violinplot(pooled, positions=[t], widths=P["superplot_violin_width"],
+                                 showextrema=False)["bodies"][0]
+            body.set_facecolor(P["superplot_violin_color"])
+            body.set_edgecolor("none")
+            body.set_alpha(1.0)
+            body.set_zorder(0)
+    for wi, w in enumerate(wells):
+        color = colors[wi % len(colors)]
+        for t in train_x:
+            y = w[:, t][np.isfinite(w[:, t])]
+            jit = rng.uniform(-1, 1, y.size) * P["superplot_jitter"]
+            ax.scatter(t + jit, y, s=P["superplot_dot_size"], color=color,
+                       alpha=P["superplot_dot_alpha"], linewidths=0, zorder=1,
+                       rasterized=True)
+    means = np.asarray(payload["chan_train_means"], dtype=float)
+    for wi, row in enumerate(means):
+        ax.plot(train_x, row, color=colors[wi % len(colors)],
+                linewidth=P["profile_lw"], marker="D",
+                markersize=P["superplot_mean_markersize"],
+                markeredgecolor="#222222", markeredgewidth=0.6, zorder=3,
+                label=legend_text(spec, "rep", dict(fill, rep_num=wi + 1)))
+    chance = payload.get("chance")
+    if chance is not None:
+        ax.axhline(chance, color=P["chance_color"], linestyle="--", linewidth=1.0,
+                   label=legend_text(spec, "chance", fill), zorder=0.5)
+    ax.set_xticks(train_x)
+    ax.set_xticklabels([f"Train {t + 1}" for t in range(n_tr)])
+    ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+    ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+    ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
+                 fontweight=P["title_fontweight"])
+    # Stars sit over the train's highest cell
+    tops = np.nanmax(np.vstack([w for w in wells]), axis=0)
+    star_top = draw_chance_stars(ax, tops, payload.get("p_chance"))
+    draw_train_bracket(ax, train_x, payload["train_p"], star_top=star_top)
+    ax.legend(fontsize=P["legend_fontsize"], loc="best");
+
+
+def render_train_bars(ax, payload, spec, *, fill):
+    """Train means as grouped bars: per train, one bar per well (mean ± SEM
+    over its cells) in the replicate colours. With a ``chance`` level a
+    dashed line marks it and a star over a train its ``p_chance``; the
+    first→last bracket is the replicate-level test (``train_p``), as in
+    ``render_train_means``.
+    """
+    P = PLOT_PARAMS
+    clean_axes(ax)
+    means = np.asarray(payload["chan_train_means"], dtype=float)
+    sems = np.asarray(payload["sems"], dtype=float)
+    n_wells, n_tr = means.shape
+    train_x = np.arange(n_tr)
+    colors = P["replicate_greens"]
+    width = P["train_bar_group_width"] / n_wells
+    for wi in range(n_wells):
+        ax.bar(train_x + (wi - (n_wells - 1) / 2) * width, means[wi], width=width,
+               yerr=sems[wi], color=colors[wi % len(colors)], edgecolor="#222222",
+               linewidth=0.5, zorder=2,
+               error_kw=dict(ecolor="#222222", elinewidth=P["errorbar_lw"],
+                             capsize=P["errorbar_capsize"] - 1),
+               label=legend_text(spec, "rep", dict(fill, rep_num=wi + 1)))
+    chance = payload.get("chance")
+    if chance is not None:
+        ax.axhline(chance, color=P["chance_color"], linestyle="--", linewidth=1.0,
+                   label=legend_text(spec, "chance", fill), zorder=1)
+    ax.set_xticks(train_x)
+    ax.set_xticklabels([f"Train {t + 1}" for t in range(n_tr)])
+    ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+    ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+    ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
+                 fontweight=P["title_fontweight"])
+    # Stars clear of the train's tallest bar (or its error bar)
+    tops = np.nanmax(np.maximum(means + sems, 0), axis=0)
+    star_top = draw_chance_stars(ax, tops, payload.get("p_chance"))
+    draw_train_bracket(ax, train_x, payload["train_p"], star_top=star_top)
+    ax.legend(fontsize=P["legend_fontsize"], loc="best");
+
+
+def returns_shares(cell_values, n_per_train):
+    """``(n_bins, n_trains)`` share of cells per returns bin (``RETURNS_BINS``),
+    each well's shares first, then the mean across wells."""
+    shares = []
+    for v in cell_values:
+        v = np.asarray(v, dtype=float)
+        ok = np.isfinite(v)
+        rows = [(v >= n_per_train - hi) & (v <= n_per_train - lo) & ok
+                for lo, hi, _ in RETURNS_BINS]
+        shares.append(np.array([r.sum(axis=0) for r in rows]) / ok.sum(axis=0))
+    return np.mean(shares, axis=0)
+
+
+def render_returns_stack(ax, payload, spec, *, fill):
+    """Returns to baseline as one stacked bar per train: the share of cells
+    whose pulses returned 5, 4 or at most 3 times (mean of the wells' shares).
+    Each band is labelled inside the first bar; the first→last bracket is the
+    replicate-level test on the mean returns (``train_p``)."""
+    P = PLOT_PARAMS
+    clean_axes(ax)
+    k = payload["n_per_train"]
+    shares = returns_shares(payload["cell_values"], k) * 100
+    train_x = np.arange(shares.shape[1])
+    bottom = np.zeros(shares.shape[1])
+    for (lo, hi, label), color, row in zip(RETURNS_BINS, P["returns_bin_colors"], shares):
+        ax.bar(train_x, row, bottom=bottom, width=P["returns_bar_width"], color=color,
+               edgecolor="white", linewidth=0.6, zorder=2)
+        ax.text(train_x[0], bottom[0] + row[0] / 2, label, ha="center", va="center",
+                fontsize=P["tick_fontsize"], color="white" if lo == 0 else "#222222")
+        bottom += row
+    ax.set_ylim(0, 100)
+    ax.set_xticks(train_x)
+    ax.set_xticklabels([f"Train {t + 1}" for t in train_x])
+    ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+    ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+    ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
+                 fontweight=P["title_fontweight"])
+    draw_train_bracket(ax, train_x, payload["train_p"])
 
 
 def render_within_train_curves(ax, payload, spec, *, fill):
@@ -192,14 +350,23 @@ def iter_figures(blob, exp_name):
                 if s["chance"] is not None:
                     payload.update(chance=s["chance"], p_chance=s["p_chance"])
                 yield (f"train_dyn_{measure}", payload, dict(fill))
+                if measure in SUPERPLOT_MEASURES:
+                    yield (f"train_dyn_{measure}_cells",
+                           dict(payload, cell_values=s["cell_values"], n_per_train=k),
+                           dict(fill))
+                if measure in BAR_MEASURES:
+                    yield (f"train_dyn_{measure}_bars", payload, dict(fill))
 
+        for spec_key, pk, metric in (("train_dyn_pulse_wells", "pulses", "height"),
+                                     ("train_dyn_pulse_wells_width", "pulses_width", "width")):
+            p = b[pk]
+            yield (
+                spec_key,
+                {"means": p["well_means"], "errs": p["well_sems"], "n_per_train": k,
+                 "n_cells": b["n_cells"], "spans": data["spans"], "metric": metric},
+                dict(fill),
+            )
         p = b["pulses"]
-        yield (
-            "train_dyn_pulse_wells",
-            {"means": p["well_means"], "errs": p["well_sems"], "n_per_train": k,
-             "n_cells": b["n_cells"], "spans": data["spans"]},
-            dict(fill),
-        )
         if n_wells < 2:
             continue
         yield (
