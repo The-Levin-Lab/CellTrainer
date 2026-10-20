@@ -19,7 +19,6 @@ ANALYSES="all"
 #   clustering            — pooled PCA + UMAP embeddings (no clustering)
 #   response_violins      — pooled per-stim height/width arrays + train means
 #   responder_diagnostic  — responder QC panels (+ frame-image sharpness)
-#   learning_scores       — habituation / sensitization / anticipation (DMSO)
 #   train_dynamics        — cadence-matched train means, pulse profiles (DMSO)
 #   nrk_hardware_log      — hardware feedback luminosity log (NRK only)
 
@@ -42,7 +41,6 @@ ALL_ANALYSES=(
     clustering
     response_violins
     responder_diagnostic
-    learning_scores
     train_dynamics
     nrk_hardware_log
 )

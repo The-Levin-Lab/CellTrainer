@@ -6,7 +6,7 @@ Typical use, from the project root::
     # rebuild state and run the secondary analyses from the exported tables
     python SCRIPTS/preprint_analysis/load_supplement.py \
         --root supplement \
-        --analyses responders dff clustering learning_scores
+        --analyses responders dff clustering train_dynamics
 
     # then render figures as usual
     ./run_aggregate_plots.sh
@@ -34,7 +34,6 @@ RUNNABLE = [
     "correlation_distance",
     "clustering",
     "response_violins",
-    "learning_scores",
     "train_dynamics",
     "nrk_hardware_log",
 ]

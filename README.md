@@ -27,7 +27,7 @@ closed loop. The imaging modalities are therefore a calcium indicator (myoblast
 experiment) and a genetically encoded pH/voltage reporter (kidney experiment).
 Stage 1 of the pipeline segments, tracks, and extracts per-cell fluorescence
 (dF/F0) from the raw frames; Stage 2 pools many experiments into the published
-figures and statistics (responders, clustering, correlation, learning scores).
+figures and statistics (responders, clustering, correlation, train dynamics).
 The device schematics and software are shared openly to accelerate research on
 cell training, learning, and memory.
 
@@ -68,7 +68,7 @@ The code is organized as a **two-stage workflow**:
                  │ SCRIPTS/preprint_analysis/ +                 │     stats,
                  │ run_aggregate_results.sh,                    │     mosaics
                  │ run_aggregate_plots.sh  (responders, dF/F0,  │
-                 │ clustering, correlation, learning scores, …) │
+                 │ clustering, correlation, train dynamics, …)  │
                  └──────────────────────────────────────────────┘
 ```
 
@@ -309,7 +309,7 @@ reports downstream of segmentation is reproducible from the bundle alone:
 ```bash
 python SCRIPTS/preprint_analysis/load_supplement.py \
     --analyses responders dff average_peak correlation_distance \
-               clustering response_violins learning_scores nrk_hardware_log
+               clustering response_violins train_dynamics nrk_hardware_log
 
 ./run_aggregate_plots.sh        # render the figures
 ```

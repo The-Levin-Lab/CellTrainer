@@ -145,7 +145,7 @@ installing the environment (see the top-level `README.md`):
 ```bash
 python SCRIPTS/preprint_analysis/load_supplement.py \
     --analyses responders dff average_peak correlation_distance \
-               clustering response_violins learning_scores train_dynamics \
+               clustering response_violins train_dynamics \
                nrk_hardware_log
 
 ./run_aggregate_plots.sh        # render the figures
@@ -158,8 +158,7 @@ a run made from the raw frames).
 
 This reproduces the responder classification, dF/F0 traces, per-stimulus peak
 analysis, PCA/UMAP embeddings, correlation-vs-distance and Mantel tests,
-response violins, the habituation / sensitization / anticipation learning
-scores, the cadence-matched train dynamics (including the within-train
+response violins, the cadence-matched train dynamics (including the within-train
 curves), and the NRK hardware-feedback log figure. Each experiment's random
 draws are seeded per experiment, so running all experiments in one call (as
 above) gives the same numbers as running them one at a time.

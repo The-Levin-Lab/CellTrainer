@@ -39,12 +39,6 @@ def _fmt_p_mantel(p):
     return f"{p:.1e}" if p < 1e-3 else f"{p:.2g}"
 
 
-def _perm_p_disp(p_value, n_perm):
-    """Permutation p as the figure prints it
-    (``learning_scores.render_permutation_mean_test``)."""
-    return f"< {1.0 / n_perm:.0e}" if p_value == 0.0 else f"= {p_value:.4g}"
-
-
 def _fit_stats(dists, corrs):
     """Least-squares fit on the non-NaN pairs (matches ``_fit_and_plot_subset``).
 
@@ -247,43 +241,6 @@ def _facts_train_means(payload, fill, spec):
     return "Per-replicate train means", facts
 
 
-def _facts_learning_hist(payload, fill, spec):
-    scores = np.asarray(payload["scores"])
-    facts = [
-        f"Distribution of per-cell {fill['label_word_lower']} scores; "
-        f"n = {scores.size} cells, mean = {np.nanmean(scores):.3f}.",
-        "Blue = observed; grey = one representative shuffled null draw "
-        "(significance is in the paired permutation-test panel).",
-    ]
-    return f"{fill['label_word']} score histogram", facts
-
-
-def _facts_learning_permtest(payload, fill, spec):
-    pop = payload["pop"]
-    M_real, p, n_perm = pop["obs_stat"], pop["p_value"], pop["n_perm"]
-    measure = fill.get("label_word") or f"anticipation train {fill.get('train_idx')}"
-    facts = [
-        f"Permutation test on the population mean {measure.lower()} score.",
-        f"Observed mean = {M_real:.3f}; two-tailed permutation "
-        f"p {_perm_p_disp(p, n_perm)} ({n_perm} permutations).",
-        "Grey histogram = shuffled-null means; vertical line = observed mean.",
-    ]
-    return f"{measure} permutation test", facts
-
-
-def _facts_anticipation_hist(payload, fill, spec):
-    real = np.asarray(payload["real"])
-    shuf = np.asarray(payload["shuffled"])
-    facts = [
-        f"Rest-region z-scores, train {fill['train_idx']}; n = {real.size} "
-        "cells.",
-        f"Mean observed z = {np.nanmean(real):.3f} (blue dashed); "
-        f"mean shuffled z = {np.nanmean(shuf):.3f} (grey dashed).",
-        "Blue = observed rest-region z-scores; grey = shuffled null.",
-    ]
-    return f"Anticipation z-score histogram: train {fill['train_idx']}", facts
-
-
 def _facts_avg_peak_stim8(payload, fill, spec):
     grid = payload["grid"]
     facts = [
@@ -410,10 +367,6 @@ FACTS_BY_SPEC = {
     "corr_vs_dist_combined_pearson": _facts_corr_combined,
     "response_violin": _facts_violin,
     "response_violin_train_means": _facts_train_means,
-    "learning_score_hist": _facts_learning_hist,
-    "learning_score_permtest": _facts_learning_permtest,
-    "learning_anticipation_hist": _facts_anticipation_hist,
-    "learning_anticipation_permtest": _facts_learning_permtest,
     "average_peak_responders_stim8": _facts_avg_peak_stim8,
     "nrk_hardware_log": _facts_nrk_hw_log,
     "train_dyn_height": _facts_train_dyn_means,
@@ -440,11 +393,6 @@ OVERVIEWS = {
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
         "row; the single-cell response violins and the responders' "
         "within-train curves on the bottom."),
-    "c2c12_learning_scores": (
-        "C2C12 learning scores: one row per measure, each pairing the "
-        "observed-vs-shuffled score histogram (left) with its permutation "
-        "test (right) — habituation, sensitization, then anticipation "
-        "trains 1 and 2 (height metric)."),
     "dmso_responder_overview": (
         "Cross-experiment DMSO responder overview: one cell line per row — "
         "the pooled responder-mean trace (left) beside its mean response to "

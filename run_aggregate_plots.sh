@@ -17,7 +17,7 @@ EXPERIMENTS="all"
 # OPTIONS: c2c12_dmso_09APR26 pc3_dmso_23MAR26 nrk_acid_13APR26
 
 # The preprint mosaics. Also available (not in the preprint):
-#   c2c12_learning_scores c2c12_pulse_profiles c2c12_within_train_curves
+#   c2c12_pulse_profiles c2c12_within_train_curves
 MOSAICS="c2c12_chambers_dff_stack c2c12_corr_pca_responses c2c12_train_dynamics dmso_responder_overview c2c12_ch3_dff_pair nrk_chambers_hw_log nrk_chambers_dff_corr"
 
 AGGREGATE_PDF=false

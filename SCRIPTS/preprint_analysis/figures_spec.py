@@ -5,7 +5,6 @@ from plots import clustering as _clustering
 from plots import average_peak as _avg
 from plots import correlation_distance as _corr
 from plots import response_violins as _violins
-from plots import learning_scores as _learning
 from plots import train_dynamics as _train_dyn
 from plots import nrk_hardware_log as _nrk_hw
 from plots import responder_diagnostic as _diag
@@ -179,48 +178,6 @@ _add("response_violin_train_means", FigureSpec(
           "each biological replicate's mean response per stimulus train",
     xlabel="Stimulus train", ylabel="Mean response ({metric})",
     legend={"rep": "Rep {rep_num}"},
-))
-
-
-# =============================================================================
-# Learning scores  (plots/learning_scores.py) — DMSO experiments
-# =============================================================================
-_LEGEND_LEARNING_HIST = {
-    "observed": "Observed (n={n})",
-    "shuffled": "Shuffled null distribution",
-}
-_LEGEND_LEARNING_PERMTEST = {
-    "observed": "Observed mean = {m_real:.3f}\ntwo-tailed permutation p {p_disp}",
-    "shuffled": "Shuffled mean ({n_perm} perms)",
-}
-
-_add("learning_score_hist", FigureSpec(
-    id="learning_{measure_key}_{metric}", analysis="learning_scores",
-    scope="experiment", render=_learning.render_score_histogram,
-    title="{label_word} score distribution{metric_suffix}",
-    xlabel="{label_word_lower} score{metric_suffix}", ylabel="number of cells",
-    legend=_LEGEND_LEARNING_HIST,
-))
-_add("learning_score_permtest", FigureSpec(
-    id="learning_{measure_key}_{metric}_permtest", analysis="learning_scores",
-    scope="experiment", render=_learning.render_permutation_mean_test,
-    title="{label_word} score permutation test{metric_suffix}",
-    xlabel="Mean {label_word_lower} score{metric_suffix}", ylabel="Permutations",
-    legend=_LEGEND_LEARNING_PERMTEST,
-))
-_add("learning_anticipation_hist", FigureSpec(
-    id="learning_anticipation_train{train_idx}", analysis="learning_scores",
-    scope="experiment", render=_learning.render_anticipation_zscore_histogram,
-    title="Anticipation score distribution: train {train_idx}",
-    xlabel="Rest-region z-score", ylabel="number of cells",
-    legend=_LEGEND_LEARNING_HIST,
-))
-_add("learning_anticipation_permtest", FigureSpec(
-    id="learning_anticipation_train{train_idx}_permtest", analysis="learning_scores",
-    scope="experiment", render=_learning.render_permutation_mean_test,
-    title="Anticipation permutation test",
-    xlabel="Mean rest-region z-score", ylabel="Permutations",
-    legend=_LEGEND_LEARNING_PERMTEST,
 ))
 
 

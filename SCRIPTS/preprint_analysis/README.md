@@ -61,7 +61,7 @@ Two scripts publish and consume the per-chamber data bundle at `supplement/`
   ```bash
   python SCRIPTS/preprint_analysis/load_supplement.py \
       --analyses responders dff average_peak correlation_distance \
-                 clustering response_violins learning_scores nrk_hardware_log
+                 clustering response_violins train_dynamics nrk_hardware_log
   ./run_aggregate_plots.sh
   ```
 
@@ -93,8 +93,8 @@ the next one's) and is kept only if a frame sits at the same acquisition-grid
 offset from the matching train-1 pulse; the rests copy the frame spacing
 around train 1. Train 1 and everything before minute ~89 keep all their frames.
 145–146 of 553 frames per chamber go. Every C2C12 analysis (traces,
-correlation vs. distance, PCA/UMAP, responders, violins, learning scores,
-average peaks, train dynamics) therefore runs at one cadence. Frame numbers
+correlation vs. distance, PCA/UMAP, responders, violins, average peaks,
+train dynamics) therefore runs at one cadence. Frame numbers
 keep their timestamps, so column indices are no longer frame numbers; convert
 columns to minutes with `stim_helpers.column_minutes`. The supplement bundle
 keeps every frame (`export_supplement.py` passes `thin_cadence=False`).
@@ -127,8 +127,7 @@ renders them; the train-mean panels reuse the preprint-v1 Figure 6D renderer,
 `plots/response_violins.render_train_means`. Preprint v2 Figure 6D is the
 responders' within-train curves (`train_dyn_within_train`, `_responders`), and
 preprint v2 Figure 7 (mosaic `c2c12_train_dynamics`) holds all 14
-train-dynamics panels. The v1 Figure 7 mosaic `c2c12_learning_scores` and the
-subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
+train-dynamics panels. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
 defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
 `run_aggregate_plots.sh`.
 

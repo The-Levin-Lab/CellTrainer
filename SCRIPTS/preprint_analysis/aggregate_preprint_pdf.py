@@ -6,8 +6,7 @@ single, organized multi-page PDF.
 Layout
 ------
 - One cover page per experiment.
-- Per-experiment "overview" section: corrected_traces, corr_vs_dist,
-  learning scores.
+- Per-experiment "overview" section: corrected_traces, corr_vs_dist.
 - Per-channel section: dff, pca_umap_uncolored, hw_lum_log.
 
 Run from the project root:
@@ -52,18 +51,6 @@ OVERVIEW_ORDER = [
     "pooled_response_violin_width_dff",
     "pooled_response_violin_width_dff_responders",
     "pooled_response_violin_width_dff_train_means",
-    "learning_habituation_height",
-    "learning_habituation_height_permtest",
-    "learning_habituation_width",
-    "learning_habituation_width_permtest",
-    "learning_sensitization_height",
-    "learning_sensitization_height_permtest",
-    "learning_sensitization_width",
-    "learning_sensitization_width_permtest",
-    "learning_anticipation_train1",
-    "learning_anticipation_train1_permtest",
-    "learning_anticipation_train2",
-    "learning_anticipation_train2_permtest",
     "responder_distribution_diagnostic",
     "responder_stimlock_diagnostic",
     "responder_artifact_diagnostic",
@@ -122,24 +109,6 @@ CATEGORY_LABELS = {
     "corr_vs_dist_pearson_log1p": "Pairwise Pearson r vs. distance (log1p axis)",
     "corr_vs_dist_spearman_log1p": "Pairwise Spearman ρ vs. distance (log1p axis)",
     "hw_lum_log": "Hardware feedback fluorescence (log)",
-    "learning_habituation_height_permtest": (
-        "Habituation permutation test (height) — observed vs. shuffled mean score"
-    ),
-    "learning_habituation_width_permtest": (
-        "Habituation permutation test (width) — observed vs. shuffled mean score"
-    ),
-    "learning_sensitization_height_permtest": (
-        "Sensitization permutation test (height) — observed vs. shuffled mean score"
-    ),
-    "learning_sensitization_width_permtest": (
-        "Sensitization permutation test (width) — observed vs. shuffled mean score"
-    ),
-    "learning_anticipation_train1_permtest": (
-        "Anticipation permutation test — train 1 (observed vs. shuffled mean z)"
-    ),
-    "learning_anticipation_train2_permtest": (
-        "Anticipation permutation test — train 2 (observed vs. shuffled mean z)"
-    ),
     "responder_distribution_diagnostic": (
         "Responder diagnostic — per-cell Δ dF/F0 distribution vs. threshold"
     ),

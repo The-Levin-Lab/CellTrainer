@@ -66,14 +66,14 @@ from figures_spec import FIGURES
 from style import PLOT_PARAMS, add_panel_label, apply_style   
 
 from plots import (   
-    average_peak, clustering, correlation_distance, dff, learning_scores,
-    nrk_hardware_log, response_violins, responder_diagnostic, train_dynamics,
+    average_peak, clustering, correlation_distance, dff, nrk_hardware_log,
+    response_violins, responder_diagnostic, train_dynamics,
 )
 
 _MODULES_BY_NAME = {
     m.NAME: m for m in [
         dff, clustering, average_peak, correlation_distance, response_violins,
-        learning_scores, nrk_hardware_log, responder_diagnostic, train_dynamics,
+        nrk_hardware_log, responder_diagnostic, train_dynamics,
     ]
 }
 
@@ -307,35 +307,6 @@ MOSAICS = {
     # -------------------------------------------------------------------------
     # Not in the preprint; not in run_aggregate_plots.sh's default MOSAICS.
     # -------------------------------------------------------------------------
-    # c2c12 learning-score panel (preprint v1 Figure 7):
-    "c2c12_learning_scores": {
-        "layout": [
-            ["a", "b"],
-            ["c", "d"],
-            ["e", "f"],
-            ["g", "h"],
-        ],
-        "figsize": (PLOT_PARAMS["width_full"], 9.5),
-        "experiments": ["c2c12_dmso_09APR26"],
-        "titles": {
-            "f": "Anticipation permutation test: train 1",
-            "h": "Anticipation permutation test: train 2",
-        },
-        "cells": {
-            "a": ("learning_score_hist",
-                  {"measure_key": "habituation", "metric": "height"}),
-            "b": ("learning_score_permtest",
-                  {"measure_key": "habituation", "metric": "height"}),
-            "c": ("learning_score_hist",
-                  {"measure_key": "sensitization", "metric": "height"}),
-            "d": ("learning_score_permtest",
-                  {"measure_key": "sensitization", "metric": "height"}),
-            "e": ("learning_anticipation_hist", {"train_idx": 1}),
-            "f": ("learning_anticipation_permtest", {"train_idx": 1}),
-            "g": ("learning_anticipation_hist", {"train_idx": 2}),
-            "h": ("learning_anticipation_permtest", {"train_idx": 2}),
-        },
-    },
     # Height per pulse, mean across wells: all cells over responders-only
     "c2c12_pulse_profiles": {
         "layout": [["a"], ["b"]],
