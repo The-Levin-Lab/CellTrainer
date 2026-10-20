@@ -12,9 +12,10 @@ import numpy as np
 from scipy.stats import linregress
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common.config import EXPERIMENTS, OUT_ROOT   
+from common.config import EXPERIMENTS, LEARNING_STIMS_PER_TRAIN, OUT_ROOT   
 from common.io_paths import load_analysis_cache   
 from common.stats import holm_correction   
+from common.stim_helpers import train_spacing_min   
 from plots._base import sig_stars, title_of, xlabel_of, ylabel_of   
 from plots.mosaics import MOSAICS, _find_instance, mosaic_filename, panel_letter   
 
@@ -557,6 +558,20 @@ def build_caption(name, experiments):
             for ln in _wrap(
                 f"Response height = maximum {lo:g}–{hi:g} min after onset "
                 f"minus mean {near:g}–{far:g} min before.", 74):
+                lines.append("  " + ln)
+            lines.append("")
+        has_corr = any(c[0].startswith("corr_vs_dist") and
+                       (c[2] if len(c) > 2 else exp) == e
+                       for c in m["cells"].values())
+        if has_corr and cfg.get("corr_train_windows"):
+            n_per = LEARNING_STIMS_PER_TRAIN
+            n_trains = len(cfg["stim_minutes"]) // n_per
+            lines.append(f"Correlation windows ({e}):")
+            for ln in _wrap(
+                f"Each cell pair's Pearson r is computed over each train "
+                f"separately (pulse 1 onset to {train_spacing_min(cfg):g} min "
+                f"after pulse {n_per}, every frame), then averaged over the "
+                f"{n_trains} trains; the rest periods are left out.", 74):
                 lines.append("  " + ln)
             lines.append("")
     lines.append("Layout (reading order):")

@@ -224,6 +224,38 @@ def column_minutes(state, exp_name, ch, frame_cols):
     return np.asarray(frames_to_min(state, exp_name, ch, nums), dtype=float)
 
 
+def train_spacing_min(cfg):
+    """Nominal pulse spacing within a train (minutes), from ``stim_minutes``."""
+    nominal = np.asarray(cfg["stim_minutes"], dtype=float)
+    return float(np.median(
+        np.diff(nominal.reshape(-1, LEARNING_STIMS_PER_TRAIN), axis=1)
+    ))
+
+
+def train_column_windows(state, exp_name, ch, cfg, frame_cols):
+    """Column indices of each stimulus train.
+
+    Pulses group into trains of ``LEARNING_STIMS_PER_TRAIN``. A train runs
+    from its first pulse onset to one nominal pulse spacing after its last
+    pulse, so every frame of the train is kept and the rests are not.
+    """
+    n = LEARNING_STIMS_PER_TRAIN
+    onsets = np.asarray(
+        frames_to_min(state, exp_name, ch, cfg["stim_frames"][ch]), dtype=float
+    )
+    if onsets.size < n or onsets.size % n:
+        raise ValueError(
+            f"{exp_name} / {ch}: {onsets.size} pulses do not split into "
+            f"trains of {n}"
+        )
+    spacing = train_spacing_min(cfg)
+    col_min = column_minutes(state, exp_name, ch, frame_cols)
+    return [
+        np.where((col_min >= t[0]) & (col_min < t[-1] + spacing))[0]
+        for t in onsets.reshape(-1, n)
+    ]
+
+
 def score_running_extremum(per_stim, *, mode, n_per_train=LEARNING_STIMS_PER_TRAIN):
     """Count new running minima (``mode='min'``) or maxima (``mode='max'``) per train.
 

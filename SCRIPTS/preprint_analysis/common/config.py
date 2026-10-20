@@ -118,6 +118,15 @@ CADENCE_MATCH = {
 #   'baseline_window_minutes' = (near, far) minutes BEFORE onset. Without it,
 #   the baseline is the PRESTIM_BASELINE_FRAMES frames before the stimulus and
 #   the response window is 'response_window_minutes' converted to a frame count.
+#
+# corr_train_windows (optional, with 'stim_minutes'):
+#   True computes the pairwise correlation vs distance
+#   (analyze_correlation_distance.py) separately within each stimulus train
+#   and averages the per-train r, so the rest periods never enter it. Pulses
+#   group into trains of LEARNING_STIMS_PER_TRAIN; a train runs from its first
+#   pulse onset to one nominal pulse spacing ('stim_minutes') after its last,
+#   every frame in between. Without it, the correlation runs over the full
+#   dF/F0 time series.
 EXPERIMENTS = {
     "c2c12_dmso_09APR26": {
         "dir": "EXPERIMENTS/other/c2c12_dmso_pulses_perfusion_09APR26",
@@ -148,6 +157,9 @@ EXPERIMENTS = {
         # ~21 s: the frames after minute ~89 are thinned to train 1's frame
         # pattern before any analysis (CADENCE_MATCH above)
         "cadence_match": True,
+        # Correlation vs distance over each train (pulse 1 onset to 10 min
+        # after pulse 5), averaged over the 3 trains; the rests are left out
+        "corr_train_windows": True,
         "timestamps": {
             "channel 1": f"{DATA_DIR}/c2c12_dmso_09APR26/timestamps/C2C12 DMSO perfusion 09APR26 channel 1 timestamps.csv",
             "channel 2": f"{DATA_DIR}/c2c12_dmso_09APR26/timestamps/C2C12 DMSO perfusion 09APR26 channel 2 timestamps.csv",
@@ -191,8 +203,12 @@ EXPERIMENTS = {
         # onset). The PC3 camera runs ~7 s/frame, so the old frame-based
         # (1, 8) ended only ~50 s post-stim — before the DMSO response had
         # developed. Converting per channel via timestamps fixes that
-        # frame-rate mismatch.
+        # frame-rate mismatch. Baseline and window are physical time
+        # (time_windows), as for c2c12_dmso_09APR26: baseline = mean of the
+        # frames 0.5–3.0 min before onset.
         "response_window_minutes": (0.5, 5.0),
+        "baseline_window_minutes": (0.5, 3.0),
+        "time_windows": True,
         # The PC3 camera occasionally produces dark/dropped (and flash)
         # frames that corrupt the per-cell traces. Rather than auto-detecting
         # them, the exact frames to mask are listed explicitly in

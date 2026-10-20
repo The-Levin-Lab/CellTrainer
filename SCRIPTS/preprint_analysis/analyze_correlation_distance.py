@@ -2,14 +2,16 @@
 """Correlation-vs-distance analysis (no plotting) →
 analysis_cache/<exp>/correlation_distance.pkl.
 
-Pairwise correlation vs spatial distance over the FULL dF/F0-normalized time
-series. Per experiment, per channel this caches the figure-ready triangle
-VECTORS (not the NxN matrices):
+Pairwise correlation vs spatial distance over the dF/F0-normalized time series:
+the full recording, or, for experiments that set ``corr_train_windows``, each
+stimulus train separately with the per-train r averaged over trains (the rests
+are left out). Per experiment, per channel this caches the figure-ready
+triangle VECTORS (not the NxN matrices):
 
   * ``pw_dist``            — upper-triangle pairwise distance (μm via
                              ``PIXELS_PER_UM``)
   * ``pw_corr_by_method``  — {"pearson", "spearman"} upper-triangle correlation
-                             vectors over the full dF/F0 time series
+                             vectors (full series or train-averaged)
   * ``pair_classes``       — {"RR","NN","RN"} 1-D bool masks aligned to the same
                              triu order (None when no responder threshold)
   * ``mantel``             — {method: {"all": result, "RR": result|None}} Mantel
@@ -33,11 +35,11 @@ from scipy.spatial.distance import pdist, squareform
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze_responders import get_responder_masks
 from common.cli import parse_args
-from common.config import PIXELS_PER_UM, cell_line_label
+from common.config import LEARNING_STIMS_PER_TRAIN, PIXELS_PER_UM, cell_line_label
 from common.io_paths import save_analysis_cache
 from common.pipeline import prepare_state
 from common.stats import inferential_caveat, mantel_test, one_sample_t_dz
-from common.stim_helpers import compute_f0_baseline
+from common.stim_helpers import compute_f0_baseline, train_column_windows
 
 sys.path.insert(0, "SCRIPTS/core_pipeline")
 from io_utils import lum_dict_to_df   
@@ -46,6 +48,14 @@ from io_utils import lum_dict_to_df
 MIN_FRAMES_FOR_CORR = 5
 METHODS = ("pearson", "spearman")
 WINDOW_LABEL = "full dF/F0 time series"
+
+
+def window_label(cfg):
+    """Axis/caption label for what the correlation runs over."""
+    if not cfg.get("corr_train_windows"):
+        return WINDOW_LABEL
+    n_trains = len(cfg["stim_minutes"]) // LEARNING_STIMS_PER_TRAIN
+    return f"each train, mean of {n_trains}"
 
 
 def mean_cell_positions(traj, n_frames):
@@ -185,6 +195,9 @@ def _channel_context(state, exp_name, ch, cfg, responder_masks):
     iu = np.triu_indices(len(pos_xy), k=1)
     pw_dist = dist_sq[iu]
 
+    train_cols = (train_column_windows(state, exp_name, ch, cfg, frame_cols)
+                  if cfg.get("corr_train_windows") else None)
+
     pair_classes = None
     row_mask = None
     # ``responder_masks`` rows follow the corrected-lum CellID order, i.e. the same order as ``cell_ids_int``
@@ -204,23 +217,34 @@ def _channel_context(state, exp_name, ch, cfg, responder_masks):
         "n_cells": len(keep_rows),
         "pair_classes": pair_classes,
         "row_mask": row_mask,
+        "train_cols": train_cols,
     }
 
 
 def _channel_correlations_and_mantel(ctx):
     """Pearson + Spearman triangle vectors and the Mantel result dicts.
 
-    Returns ``(pw_corr_by_method, mantel_by_method)`` or ``None`` when the
-    channel has too few frames (the source draws an "insufficient samples"
+    The correlation runs over the full series, or with ``ctx["train_cols"]``
+    over each train separately, averaged over trains. Returns
+    ``(pw_corr_by_method, mantel_by_method)`` or ``None`` when the channel (or
+    any train) has too few frames (the source draws an "insufficient samples"
     placeholder). The Mantel seeds match the source (n_perm=999, rng_seed=42 via
     the mantel_test default).
     """
     mat_k = ctx["mat_k"]
-    if mat_k.shape[1] < MIN_FRAMES_FOR_CORR:
+    segments = ctx["train_cols"] or [np.arange(mat_k.shape[1])]
+    if min(len(s) for s in segments) < MIN_FRAMES_FOR_CORR:
         return None
 
-    pearson_mat = pd.DataFrame(mat_k).T.corr(method="pearson").values
-    spearman_mat = pd.DataFrame(mat_k).T.corr(method="spearman").values
+    def _corr(method):
+        return np.mean(
+            [pd.DataFrame(mat_k[:, s]).T.corr(method=method).values
+             for s in segments],
+            axis=0,
+        )
+
+    pearson_mat = _corr("pearson")
+    spearman_mat = _corr("spearman")
     iu = ctx["iu"]
     pw_corr_by_method = {
         "pearson": pearson_mat[iu],
@@ -322,12 +346,12 @@ def analyze(experiments, state):
         data = {
             "per_channel": per_channel,
             "combined": combined,
-            "window_label": WINDOW_LABEL,
+            "window_label": window_label(cfg),
         }
         meta = {
             "cell_line": cell_line,
             "exp_name": exp_name,
-            "window_label": WINDOW_LABEL,
+            "window_label": window_label(cfg),
             "n_channels": int(n_channels),
             "n_channels_with_data": int(n_combined),
             "caveat_per_channel": caveat_per_channel,

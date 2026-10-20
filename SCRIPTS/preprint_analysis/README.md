@@ -107,8 +107,17 @@ and the response is the maximum over the frames 0.5–5.0 min after it
 recording that is 4–5 baseline and 8–9 window frames per pulse, the same
 pattern in every train. The width cap is the smallest pulse spacing in
 minutes, and a pseudo-stimulus is valid only where its baseline-to-window span
-overlaps no real stimulus's span. Experiments without `time_windows` (PC-3,
-NRK) keep the 5-frame baseline and the frame-count window.
+overlaps no real stimulus's span. PC-3 sets `time_windows` with the same
+windows; at its steady ~7 s frame gap that is 22–24 baseline and 39–41 window
+frames per pulse. NRK, without `time_windows`, keeps the 5-frame baseline and
+the frame-count window.
+
+C2C12 also sets `corr_train_windows`, so `analyze_correlation_distance.py`
+correlates each cell pair's dF/F₀ within each train separately (pulse 1 onset
+to 10 min after pulse 5, every frame of the thinned recording, ~90 frames) and
+averages the three per-train r; the rest periods are left out. The per-channel
+Mantel tests and the across-channel t-test then run on that train-averaged r
+(preprint v2 Figure 6A). PC-3 and NRK still correlate the full time series.
 
 `analyze_train_dynamics.py` summarises the per-pulse responses with the wells
 as replicates, for all cells and for responders only: per-well train means of

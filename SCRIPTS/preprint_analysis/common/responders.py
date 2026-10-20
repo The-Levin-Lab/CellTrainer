@@ -14,7 +14,7 @@ Each per-stim Δ dF/F0 uses a multi-frame pre-stim baseline (mean of the
 single stim-frame value. The single-frame baseline was a major source
 of the heavy null tail on the noisier datasets (PC3, C2C12); averaging a
 short pre-stim window removes it. An experiment that sets ``time_windows``
-(C2C12) takes the baseline and response window in minutes around the
+(C2C12, PC-3) takes the baseline and response window in minutes around the
 stimulus instead (``common.baseline_window.stim_windows``), for real and
 pseudo stimuli alike.
 

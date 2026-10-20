@@ -28,6 +28,8 @@ PUBLISHED_RESPONDERS = {
 # C2C12 recordings are thinned to train 1's cadence since ANALYSIS_VERSION 4,
 # and measured with time-based windows (config time_windows)
 CADENCE_MATCHED_RESPONDERS = {"C2C12_A": 16, "C2C12_B": 36, "C2C12_C": 29}
+# PC-3 is also measured with time-based windows (config time_windows)
+TIME_WINDOW_RESPONDERS = {"PC3": 134}
 
 
 def _path(chamber, suffix):
@@ -148,7 +150,8 @@ def test_no_duplicate_cells(chamber):
 
 def test_responder_counts_from_bundle(tmp_path):
     """All experiments in one call must give the published responder counts,
-    except C2C12's, whose recordings are thinned to train 1's cadence."""
+    except C2C12's, whose recordings are thinned to train 1's cadence, and
+    those measured with time-based windows (C2C12, PC-3)."""
     cache = tmp_path / "cache"
     subprocess.run(
         [sys.executable, "SCRIPTS/preprint_analysis/load_supplement.py",
@@ -160,4 +163,5 @@ def test_responder_counts_from_bundle(tmp_path):
         with open(cache / e["experiment"] / "responders.pkl", "rb") as f:
             blob = pickle.load(f)
         got[e["chamber"]] = blob["meta"]["n_responders"][e["channel"]]
-    assert got == {**PUBLISHED_RESPONDERS, **CADENCE_MATCHED_RESPONDERS}
+    assert got == {**PUBLISHED_RESPONDERS, **CADENCE_MATCHED_RESPONDERS,
+                   **TIME_WINDOW_RESPONDERS}
