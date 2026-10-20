@@ -99,7 +99,9 @@ PLOT_PARAMS = {
     "errorbar_capsize": 3,
     "errorbar_lw": 1.0,
     "chance_color": "#888888",        # dashed no-trend / ratio-1 reference line
-    "chance_star_fontsize": 11,
+    "chance_star_fontsize": 11,       # also the train 1 -> N bracket's stars
+    "sig_bracket_lw": 0.9,            # train 1 -> N significance bracket
+    "sig_bracket_tick": 0.04,         # its down-turned ends, fraction of the y-span
     "train_colors": ["#9ecae1", "#4292c6", "#08306b"],   # train 1 light -> train 3 dark
     "train_dodge": 0.07,              # x offset between trains in within-train curves
     "train_gap": 0.8,                 # extra x spacing between trains in per-pulse plots

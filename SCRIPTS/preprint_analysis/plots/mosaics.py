@@ -21,6 +21,10 @@ mosaics are unchanged):
   ``"upper left"``) without touching the shared render function's default.
 * ``legend_ncol`` — ``{mosaic_key: n}`` laying that cell's legend out in ``n``
   columns (e.g. one horizontal row of entries).
+* ``legend_anchor`` — ``{mosaic_key: (x, y)}`` pinning that cell's legend
+  ``legend_loc`` corner to an axes-fraction point (``bbox_to_anchor``).
+* ``legend_markerscale`` — ``{mosaic_key: float}`` scaling that cell's legend
+  marker icons (e.g. 0.6 = 60% of the plotted marker size).
 * ``hide_legend`` — ``True`` (every cell) or a list of mosaic keys whose legend
   the render function drew is removed entirely.
 * ``hide_ticks`` — ``True`` (every cell) or a list of mosaic keys to strip of
@@ -41,7 +45,9 @@ mosaics are unchanged):
   (default ``PLOT_PARAMS["axis_label_fontsize"]`` = 8).
 * ``box_aspect`` — ``{mosaic_key: float}`` forcing the axes box height/width
   ratio (1.0 = square; >1 = taller & narrower, visually squishing the x-axis).
-* ``xtick_fontsize`` — ``{mosaic_key: pt}`` resizing that cell's x-tick labels
+* ``markersize`` — ``{mosaic_key: pt}`` resizing every data marker the render
+  function drew in that cell (error-bar caps are not markers and keep size).
+* ``xtick_fontsize`` —``{mosaic_key: pt}`` resizing that cell's x-tick labels
   (e.g. to match a render function that hard-codes its own tick size).
 * ``xticklabels`` — ``{mosaic_key: [str, ...]}`` replacing that cell's x-tick
   labels (same ticks, e.g. shorter labels for a narrow panel).
@@ -133,17 +139,24 @@ MOSAICS = {
         "box_aspect": {"b": 1.0, "d": 1.0},
         "titles": {
             "c": "Single cell responses to each stimulus",
-            "d": "Within-train responses (responders)",
+            "d": "Mean height",
         },
-        "ylabels": {"c": "Response peak height (max - baseline)"},
-        "legend_loc": {"c": "upper left"},
+        "ylabels": {
+            "c": "Response peak height (max - baseline)",
+            "d": "Height (dF/F₀)",
+        },
+        # Panel D replicate legend top left, just below the significance bracket
+        "legend_loc": {"c": "upper left", "d": "upper left"},
+        "legend_anchor": {"d": (0.0, 0.76)},
+        "legend_markerscale": {"d": 0.6},
         "xtick_fontsize": {"c": PLOT_PARAMS["tick_fontsize"]},
         "cells": {
             "a": ("corr_vs_dist_combined_pearson", {"log1p_suffix": ""}),
             "b": ("pooled_pca_only", {}),
             "c": ("response_violin", {"metric": "height"}),
-            # Cadence-matched, responders only (analyze_train_dynamics.py)
-            "d": ("train_dyn_within_train", {"subset_suffix": "_responders"}),
+            # Cadence-matched train means, all cells (analyze_train_dynamics.py);
+            # same panel as Figure 7E
+            "d": ("train_dyn_height", {"subset_suffix": ""}),
         },
     },
     # c2c12 cadence-matched train dynamics (analyze_train_dynamics.py). Left
@@ -151,13 +164,17 @@ MOSAICS = {
     # means -> within-train curves -> within-train net trend scores
     "c2c12_train_dynamics": {
         "preprint_fig": 7,
+        # Two halves; the train-mean pairs are nested so each pair is spaced
+        # by its own labels, not by the halves' shared column margins
         "layout": [
-            ["a", "a", "b", "b"],
-            ["c", "c", "d", "d"],
-            ["e", "f", "g", "h"],
-            ["i", "i", "j", "j"],
-            ["k", "l", "m", "n"],
+            ["a", "b"],
+            ["c", "d"],
+            [[["e", "f"]], [["g", "h"]]],
+            ["i", "j"],
+            [[["k", "l"]], [["m", "n"]]],
         ],
+        # Nested rows lose height to their own titles/labels; give it back
+        "gridspec_kw": {"height_ratios": [1.0, 1.0, 1.3, 1.0, 1.3]},
         "figsize": (PLOT_PARAMS["width_full"], 9.5),
         "experiments": ["c2c12_dmso_09APR26"],
         "titles": {
@@ -184,6 +201,7 @@ MOSAICS = {
         # Narrow train-mean panels: bare train numbers, letters clear of the titles
         "xticklabels": {k: ["1", "2", "3"] for k in "efghklmn"},
         "panel_label_x": {k: -0.4 for k in "efghklmn"},
+        "markersize": {k: 5 for k in "efghklmn"},
         # One replicate legend (panel C, one row in room made below the data)
         # and one train legend (panel I)
         "hide_legend": ["d", "e", "f", "g", "h", "j", "k", "l", "m", "n"],
@@ -433,6 +451,10 @@ def build_mosaic(name, exp_name):
             axd[mkey].set_box_aspect(m["box_aspect"][mkey])
         if mkey in m.get("xticklabels", {}):
             axd[mkey].set_xticklabels(m["xticklabels"][mkey])
+        if mkey in m.get("markersize", {}):
+            for line in axd[mkey].lines:
+                if line.get_marker() not in (None, "None", "", " "):
+                    line.set_markersize(m["markersize"][mkey])
         if mkey in m.get("xtick_fontsize", {}):
             for lbl in axd[mkey].get_xticklabels():
                 lbl.set_fontsize(m["xtick_fontsize"][mkey])
@@ -440,12 +462,16 @@ def build_mosaic(name, exp_name):
         if leg_loc and axd[mkey].get_legend() is not None:
             axd[mkey].get_legend().set_loc(leg_loc)
         leg_ncol = m.get("legend_ncol", {}).get(mkey)
+        leg_anchor = m.get("legend_anchor", {}).get(mkey)
+        leg_mscale = m.get("legend_markerscale", {}).get(mkey)
         leg = axd[mkey].get_legend()
-        if leg_ncol and leg is not None:
+        if (leg_ncol or leg_anchor or leg_mscale) and leg is not None:
             # A drawn legend can't be re-flowed; rebuild it at the same loc/size
             axd[mkey].legend(
                 *axd[mkey].get_legend_handles_labels(),
-                loc=leg_loc or leg._loc, ncols=leg_ncol,
+                loc=leg_loc or leg._loc, ncols=leg_ncol or 1,
+                bbox_to_anchor=leg_anchor,
+                markerscale=leg_mscale or 1.0,
                 fontsize=leg.get_texts()[0].get_fontsize(),
             )
         hide_leg = m.get("hide_legend")

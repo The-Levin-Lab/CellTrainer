@@ -223,20 +223,24 @@ def render_train_means(ax, payload, spec, *, fill):
                 )
                 star_top = max(star_top, star_y)
     # Significance bracket for the first→last train change (replicate level),
-    # clear of any star above
-    if n_tr >= 2:
+    # clear of any star above; drawn only when significant
+    if n_tr >= 2 and train_p is not None and np.isfinite(train_p) and train_p < 0.05:
         bar_y = max(y1 + span * 0.08, star_top + span * 0.3)
+        tick = span * P["sig_bracket_tick"]
         ax.plot(
-            [train_x[0], train_x[-1]], [bar_y, bar_y],
-            color="#222222", linewidth=1.4,
+            [train_x[0], train_x[0], train_x[-1], train_x[-1]],
+            [bar_y - tick, bar_y, bar_y, bar_y - tick],
+            color="#222222", linewidth=P["sig_bracket_lw"],
         )
         ax.text(
-            (train_x[0] + train_x[-1]) / 2.0, bar_y + span * 0.03,
+            (train_x[0] + train_x[-1]) / 2.0, bar_y + span * 0.01,
             sig_stars(train_p),
-            ha="center", va="bottom", fontsize=14,
+            ha="center", va="bottom", fontsize=P["chance_star_fontsize"],
             fontweight=P["title_fontweight"],
         )
         ax.set_ylim(y0, bar_y + span * 0.22)
+    elif np.isfinite(star_top):
+        ax.set_ylim(y0, max(y1, star_top + span * 0.15))
     ax.legend(fontsize=P["legend_fontsize"], loc="best");
 
 

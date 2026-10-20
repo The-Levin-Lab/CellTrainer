@@ -125,7 +125,7 @@ height, width and their net trend scores (new maxima − new minima), height per
 pulse, and within-train curves (height / pulse 1). `plots/train_dynamics.py`
 renders them; the train-mean panels reuse the preprint-v1 Figure 6D renderer,
 `plots/response_violins.render_train_means`. Preprint v2 Figure 6D is the
-responders' within-train curves (`train_dyn_within_train`, `_responders`), and
+all-cells train-mean height (`train_dyn_height`, no subset; also Figure 7E), and
 preprint v2 Figure 7 (mosaic `c2c12_train_dynamics`) holds all 14
 train-dynamics panels. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
 defined in `plots/mosaics.py` but left out of the default `MOSAICS` in

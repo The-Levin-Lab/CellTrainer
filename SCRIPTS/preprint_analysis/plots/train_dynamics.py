@@ -119,7 +119,8 @@ def render_within_train_curves(ax, payload, spec, *, fill):
 
     ``ratio_mean`` / ``ratio_sem`` are ``(n_trains, K)`` (mean ± SEM across
     wells). When ``payload["shape_p"]`` is given, each curve ends in its
-    curve-shape test's stars; labels closer than ``_STAR_MIN_GAP`` of the data
+    curve-shape test's stars (significant trains only, no "ns"); labels closer
+    than ``_STAR_MIN_GAP`` of the data
     span are pushed apart, keeping the trains' order. The gap comes from the
     data, not the axis limits, so a mosaic can share y-limits afterwards.
     """
@@ -152,7 +153,9 @@ def render_within_train_curves(ax, payload, spec, *, fill):
     if shape_p is not None:
         gap = (np.nanmax(m_all + se_all) - np.nanmin(m_all - se_all)) * _STAR_MIN_GAP
         placed = []
-        for y, t in sorted((m_all[t, -1], t) for t in range(n_trains)):
+        sig = [t for t in range(n_trains)
+               if shape_p[t] is not None and np.isfinite(shape_p[t]) and shape_p[t] < 0.05]
+        for y, t in sorted((m_all[t, -1], t) for t in sig):
             y = max(y, placed[-1] + gap) if placed else y
             placed.append(y)
             ax.text(k + _STAR_DX, y, sig_stars(shape_p[t]),

@@ -224,6 +224,13 @@ def _facts_violin(payload, fill, spec):
     return "Per-stimulus response violins", facts
 
 
+def _bracket_lead(p):
+    """Caption lead-in for the train 1 -> N test; the bracket is drawn only if p < 0.05."""
+    if p is not None and np.isfinite(p) and p < 0.05:
+        return "Bracket = "
+    return "No bracket (not significant); "
+
+
 def _facts_train_means(payload, fill, spec):
     ctm = np.asarray(payload["chan_train_means"], dtype=float)
     n_ch, n_tr = ctm.shape
@@ -235,8 +242,8 @@ def _facts_train_means(payload, fill, spec):
         f"Mean {fill['metric']} response per stimulus train; one line per "
         f"biological replicate (channel), {n_ch} replicates × {n_tr} trains.",
         f"Train means (averaged over replicates): {means_str}.",
-        f"Bracket = first→last train change, replicate-level one-sample "
-        f"t-test: p = {train_p:.3g} ({sig_stars(train_p)}).",
+        f"{_bracket_lead(train_p)}first→last train change, replicate-level "
+        f"one-sample t-test: p = {train_p:.3g} ({sig_stars(train_p)}).",
     ]
     return "Per-replicate train means", facts
 
@@ -288,8 +295,8 @@ def _facts_train_dyn_means(payload, fill, spec):
     facts = [
         f"{fill['cells_label']}; one line per well (replicate), mean ± SEM "
         f"over its cells, {n_wells} wells × {n_tr} trains.",
-        f"Per-well T{n_tr} − T1: {diffs}. Bracket = one-sample t-test across "
-        f"wells, two-sided, uncorrected: p = {p:.3g} ({sig_stars(p)}).",
+        f"Per-well T{n_tr} − T1: {diffs}. {_bracket_lead(p)}one-sample t-test "
+        f"across wells, two-sided, uncorrected: p = {p:.3g} ({sig_stars(p)}).",
     ]
     if payload.get("chance") is not None:
         per_train = ", ".join(
@@ -348,7 +355,8 @@ def _facts_train_dyn_within(payload, fill, spec):
         holm = ", ".join(f"train {t + 1} {p:.3g}" for t, p in
                          enumerate(holm_correction(payload["shape_p"])))
         facts.append(
-            "Label at curve end: mean log(height / pulse 1) over pulses "
+            "Star at curve end (only where p < 0.05): mean log(height / "
+            "pulse 1) over pulses "
             f"2–{np.shape(payload['ratio_mean'])[1]} against 0, one-sample "
             "t-test across wells, two-sided, "
             f"uncorrected: {per_train}. Holm-adjusted across the "
@@ -391,8 +399,8 @@ OVERVIEWS = {
         "panel A (schematic) is not generated here."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
-        "row; the single-cell response violins and the responders' "
-        "within-train curves on the bottom."),
+        "row; the single-cell response violins and the all-cells mean "
+        "height per train (wells as replicates) on the bottom."),
     "dmso_responder_overview": (
         "Cross-experiment DMSO responder overview: one cell line per row — "
         "the pooled responder-mean trace (left) beside its mean response to "
@@ -416,7 +424,7 @@ OVERVIEWS = {
         "C2C12 train dynamics, wells as replicates. Left half all cells, "
         "right half responders only. Height per pulse (A–D), train means of "
         "height and width (E–H), within-train curves (I, J), net trend "
-        "scores (K–N). Panel J is also Figure 6D."),
+        "scores (K–N). Panel E is also Figure 6D."),
     "c2c12_pulse_profiles": (
         "C2C12 height per pulse, mean across the three wells: "
         "all cells (top) over responders only (bottom)."),
@@ -445,12 +453,23 @@ def _resolve_exp(name, m, experiments):
     return None
 
 
+def _flat_keys(row):
+    """A layout row's keys left to right, nested sub-mosaics flattened in place."""
+    for k in row:
+        if isinstance(k, list):
+            for sub in k:
+                yield from _flat_keys(sub)
+        else:
+            yield k
+
+
 def _layout_sketch(m):
     """One line per layout row; a panel spanning several columns shows once."""
+    rows = [list(_flat_keys(row)) for row in m["layout"]]
     return "\n".join(
         "  " + "".join(f"[{panel_letter(m, k)}]" if k != "." else "[ ]"
                        for i, k in enumerate(row) if i == 0 or k != row[i - 1])
-        for row in m["layout"]
+        for row in rows
     )
 
 
