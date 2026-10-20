@@ -123,7 +123,7 @@ its own install requirements.
 │       └── data/                  # small Stage 2 inputs (timestamps, cell-selection masks, NRK logs)
 │
 ├── supplement/                # PUBLISHED supplementary data (8 chambers, tracked in git)
-├── tests/                     # pytest: supplement consistency, tracking, pipeline config
+├── tests/                     # pytest: supplement consistency, tracking, pipeline config, cadence matching
 │
 ├── CLOSED_LOOP_GUI/           # Part II: live closed-loop microscopy + ONIX perturbation
 ├── TUNE_GUI/                  # Part II: browser GUI for parameter tuning

@@ -332,7 +332,9 @@ def main():
     os.makedirs(out_root, exist_ok=True)
 
     print("Building pipeline state (reads warm results/bg_cache/ pickles)...")
-    state = prepare_state(EXPERIMENTS, recompute_bg=False, check_direction=False)
+    # The bundle keeps every acquired frame; load_supplement thins on load
+    state = prepare_state(EXPERIMENTS, recompute_bg=False, check_direction=False,
+                          thin_cadence=False)
 
     print("\nExporting chambers:")
     metas = []
