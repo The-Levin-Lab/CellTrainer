@@ -115,17 +115,19 @@ windows; at its steady ~7 s frame gap that is 22–24 baseline and 39–41 windo
 frames per pulse. NRK, without `time_windows`, keeps the 5-frame baseline and
 the frame-count window.
 
-C2C12 also sets `corr_train_windows`, so `analyze_correlation_distance.py`
-correlates each cell pair's dF/F₀ within each train separately (pulse 1 onset
-to 10 min after pulse 5, every frame of the thinned recording, ~90 frames) and
-averages the three per-train r; the rest periods are left out. The per-channel
-Mantel tests and the across-channel t-test then run on that train-averaged r
-(preprint v2 Figure 6A). PC-3 and NRK still correlate the full time series.
+`analyze_correlation_distance.py` correlates each cell pair over the full
+dF/F₀ time series (for C2C12, the thinned recording) in every experiment,
+preprint v2 Figure 6A included. An experiment that sets `corr_train_windows`
+instead correlates within each train separately and averages the per-train r,
+leaving out the rest periods; none sets it now.
 
 `analyze_response_violins.py` pools the per-pulse response heights of every
 DMSO experiment twice, all cells (`pooled_response_violin_height_dff`) and
-responders only (`pooled_response_violin_height_dff_responders`). Preprint v2
-Figure 6C is the responders-only violin.
+responders only (`pooled_response_violin_height_dff_responders`);
+`pooled_response_violin_height_dff_split` sets the two against each other
+(all cells grey on the left, responders on the right, every cell as a black
+point down the middle behind the responders' box + mean).
+Preprint v2 Figure 6C is the split violin.
 
 `analyze_train_dynamics.py` summarises the per-pulse responses with the wells
 as replicates, for all cells and for responders only: per-well train means of

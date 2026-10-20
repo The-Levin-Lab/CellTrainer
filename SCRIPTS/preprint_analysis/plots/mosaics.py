@@ -128,7 +128,7 @@ MOSAICS = {
         "gridspec_kw": {"width_ratios": [1.6, 1.0]},
         "box_aspect": {"b": 1.0, "d": 1.0},
         "titles": {
-            "c": "Responders-only: single cell responses to each stimulus",
+            "c": "Single cell responses to each stimulus",
             "d": "Mean height",
         },
         "ylabels": {
@@ -138,13 +138,13 @@ MOSAICS = {
         # Panel D replicate legend top left, just below the significance bracket
         "legend_loc": {"c": "upper left", "d": "upper left"},
         "legend_anchor": {"d": (0.0, 0.76)},
+        "legend_ncol": {"c": 2},
         "legend_markerscale": {"d": 0.6},
         "xtick_fontsize": {"c": PLOT_PARAMS["tick_fontsize"]},
         "cells": {
             "a": ("corr_vs_dist_combined_pearson", {}),
             "b": ("pooled_pca_only", {}),
-            "c": ("response_violin", {"metric": "height",
-                                      "subset_suffix": "_responders"}),
+            "c": ("response_violin_split", {"metric": "height"}),
             # Cadence-matched train means, all cells (analyze_train_dynamics.py);
             # same panel as Figure 7E
             "d": ("train_dyn_height", {"subset_suffix": ""}),

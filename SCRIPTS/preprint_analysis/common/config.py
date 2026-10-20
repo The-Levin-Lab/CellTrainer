@@ -163,9 +163,6 @@ EXPERIMENTS = {
         # ~21 s: the frames after minute ~89 are thinned to train 1's frame
         # pattern before any analysis (CADENCE_MATCH above)
         "cadence_match": True,
-        # Correlation vs distance over each train (pulse 1 onset to 10 min
-        # after pulse 5), averaged over the 3 trains; the rests are left out
-        "corr_train_windows": True,
         "timestamps": {
             "channel 1": f"{DATA_DIR}/c2c12_dmso_09APR26/timestamps/C2C12 DMSO perfusion 09APR26 channel 1 timestamps.csv",
             "channel 2": f"{DATA_DIR}/c2c12_dmso_09APR26/timestamps/C2C12 DMSO perfusion 09APR26 channel 2 timestamps.csv",

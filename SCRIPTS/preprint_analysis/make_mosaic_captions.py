@@ -18,6 +18,7 @@ from common.stats import holm_correction
 from common.stim_helpers import train_spacing_min   
 from plots._base import sig_stars, title_of, xlabel_of, ylabel_of   
 from plots.mosaics import MOSAICS, _find_instance, mosaic_filename, panel_letter   
+from plots.response_violins import _SPLIT_LOG_YMIN   
 
 def _known_experiments():
     cache_root = os.path.join(OUT_ROOT, "analysis_cache")
@@ -225,6 +226,41 @@ def _facts_violin(payload, fill, spec):
     return "Per-stimulus response violins", facts
 
 
+def _facts_violin_split(payload, fill, spec):
+    onsets = ", ".join(str(x) for x in payload["x_labels"])
+    n_all = sorted({len(v) for v in payload["violin_data"]})
+    n_resp = sorted({len(v) for v in payload["violin_data_responders"]})
+    facts = [
+        f"Per-stimulus distribution of {fill['metric']} "
+        f"({fill['y_label'].strip()}), pooled across {fill['n_channels']} "
+        "channels.",
+        f"Metric: {fill['title_core']}.",
+        f"{len(payload['violin_data'])} stimuli, onsets (min): {onsets}.",
+        f"Left half-violin (grey) = all cells ({', '.join(map(str, n_all))} "
+        "per stimulus); right half-violin (blue) = responders only "
+        f"({', '.join(map(str, n_resp))} per stimulus, "
+        f"{fill['n_total_responders']} of {fill['n_total_cells']} cells).",
+        "Each half-violin = kernel density, scaled to the same maximum "
+        "width; the halves show shape, not cell count.",
+        "Black points down the middle = every cell (all cells, jittered).",
+        "Centred notched box = responders' median + IQR; horizontal marker "
+        "= responders' mean.",
+    ]
+    if payload.get("log_y"):
+        all_v = np.concatenate(payload["violin_data"])
+        resp_v = np.concatenate(payload["violin_data_responders"])
+        n_hidden = int(((all_v > 0) & (all_v < _SPLIT_LOG_YMIN)).sum())
+        facts.append(
+            "Log y-axis; violin densities estimated on log10(height). "
+            f"Heights ≤ 0 cannot be shown: {int((all_v <= 0).sum())} of "
+            f"{all_v.size} cell×stimulus values ({int((resp_v <= 0).sum())} "
+            f"of {resp_v.size} responder values) are left out of the violins, "
+            "points, box and mean."
+            + (f" Axis starts at {_SPLIT_LOG_YMIN:g}, hiding {n_hidden} further positive "
+               "value(s)." if n_hidden else ""))
+    return "Per-stimulus response violins, all cells vs responders", facts
+
+
 def _bracket_lead(p):
     """Caption lead-in for the train 1 -> N test; the bracket is drawn only if p < 0.05."""
     if p is not None and np.isfinite(p) and p < 0.05:
@@ -358,6 +394,7 @@ FACTS_BY_SPEC = {
     "corr_vs_dist_channel_pearson": _facts_corr_channel,
     "corr_vs_dist_combined_pearson": _facts_corr_combined,
     "response_violin": _facts_violin,
+    "response_violin_split": _facts_violin_split,
     "average_peak_responders_stim8": _facts_avg_peak_stim8,
     "nrk_hardware_log": _facts_nrk_hw_log,
     "train_dyn_height": _facts_train_dyn_means,
@@ -382,8 +419,9 @@ OVERVIEWS = {
         "panel A (schematic) is not generated here."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
-        "row; the responders-only single-cell response violins and the "
-        "all-cells mean height per train (wells as replicates) on the bottom."),
+        "row; the single-cell response violins (all cells vs responders) and "
+        "the all-cells mean height per train (wells as replicates) on the "
+        "bottom."),
     "dmso_responder_overview": (
         "Cross-experiment DMSO responder overview: one cell line per row — "
         "the pooled responder-mean trace (left) beside its mean response to "

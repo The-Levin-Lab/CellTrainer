@@ -78,6 +78,8 @@ PLOT_PARAMS = {
     # --- violins + jittered points ---
     "violin_face": "#a0c8f0",
     "violin_edge": "#3782d3",
+    "violin_face_all": "#cccccc",     # split violin, all-cells half
+    "violin_edge_all": "#777777",
     "median_color": "#1aa821",
     "mean_marker_color": "#ed0d0d",
     "scatter_color": "#222222",

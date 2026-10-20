@@ -27,6 +27,7 @@ CLOSED_LOOP_GUI/pipeline.pid
 *.svg
 *.pyc
 *.log
+*.pdf
 *.ipynb
 
 # Published supplementary data bundle

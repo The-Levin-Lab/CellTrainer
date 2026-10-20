@@ -40,6 +40,7 @@ OVERVIEW_ORDER = [
     "corr_vs_dist_combined_pearson",
     "pooled_response_violin_height_dff",
     "pooled_response_violin_height_dff_responders",
+    "pooled_response_violin_height_dff_split",
 ]
 PER_CHANNEL_ORDER = [
     "dff_raw",
@@ -63,6 +64,9 @@ CATEGORY_LABELS = {
     "pooled_response_violin_height_dff": "Per-stimulus response height (dF/F0)",
     "pooled_response_violin_height_dff_responders": (
         "Per-stimulus response height (dF/F0) — responders only"
+    ),
+    "pooled_response_violin_height_dff_split": (
+        "Per-stimulus response height (dF/F0) — all cells vs responders"
     ),
     "dff_raw": "Corrected per-cell traces",
     "dff_norm": "dF/F0 normalized traces",

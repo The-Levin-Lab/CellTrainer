@@ -3,7 +3,11 @@
 Two standalone single-axis figures, ``pooled_response_violin_height_dff``
 (all cells) and ``pooled_response_violin_height_dff_responders``: an
 asymmetric half-violin + notched boxplot + jittered (grey) scatter + mean
-markers of the per-stimulus response height.
+markers of the per-stimulus response height. A third,
+``pooled_response_violin_height_dff_split`` (``render_split_violin``), puts
+the all-cells half-violin (grey, left) against the responders-only one
+(right), around a centred responders-only box + mean drawn over every cell
+as a black point, on a log y-axis.
 
 ``render_train_means`` (per-replicate train-mean lines with a first→last
 significance bracket) draws no violin figure; the train_dynamics figures use it.
@@ -32,6 +36,15 @@ NAME = "response_violins"
 _VIOLIN_BOX_OFFSET = 0.18
 _VIOLIN_BOX_WIDTH = 0.18
 _VIOLIN_SCATTER_JITTER = 0.045
+# Split-violin geometry: full violin width (each half gets half), the
+# centred box, and the all-cells point band behind it
+_SPLIT_VIOLIN_WIDTH = 0.8
+_SPLIT_BOX_WIDTH = 0.2
+_SPLIT_SCATTER_X = (-0.07, 0.07)
+_SPLIT_SCATTER_SIZE = 1.5
+# Log-axis floor; heights at or below 0 cannot be placed on a log axis
+_SPLIT_LOG_YMIN = 1e-4
+_SPLIT_LOG_HEADROOM = 20
 
 
 def render_violin(ax, payload, spec, *, fill):
@@ -118,6 +131,135 @@ def render_violin(ax, payload, spec, *, fill):
     )
 
     ax.legend(fontsize=P["legend_fontsize_large"], loc="center right");
+
+    ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
+                 fontweight=P["title_fontweight"])
+    ax.set_xticks(range(n_cat))
+    ax.set_xticklabels([str(lbl) for lbl in x_label], fontsize=9)
+    ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+    ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+
+
+def _draw_half_violins(ax, data, positions, *, side, face, edge, label,
+                       log_y=False):
+    """Half-violins of ``data`` at ``positions``, clipped to the ``side``
+    ("left" / "right") of each position; only the first body is labelled.
+    With ``log_y`` the density is estimated on log10 of the (positive) data
+    and mapped back, for a log y-axis."""
+    vp = ax.violinplot(
+        [np.log10(d) for d in data] if log_y else data,
+        positions=positions,
+        widths=_SPLIT_VIOLIN_WIDTH,
+        showmedians=False,
+        showextrema=False,
+        showmeans=False,
+    )
+    for i, (body, pos) in enumerate(zip(vp["bodies"], positions)):
+        for path in body.get_paths():
+            verts = path.vertices
+            if side == "left":
+                verts[verts[:, 0] > pos, 0] = pos
+            else:
+                verts[verts[:, 0] < pos, 0] = pos
+            if log_y:
+                verts[:, 1] = 10.0 ** verts[:, 1]
+        body.set_facecolor(face)
+        body.set_edgecolor(edge)
+        body.set_alpha(0.85)
+        body.set_zorder(2)
+        body.set_label(label if i == 0 else None)
+
+
+def render_split_violin(ax, payload, spec, *, fill):
+    """Split violin per stimulus: all cells left (grey), responders-only
+    right, with every cell a black jittered point down the middle behind a
+    centred notched box + mean marker of the responders.
+
+    ``payload`` supplies ``violin_data`` (all cells), ``violin_data_responders``
+    (ragged lists of 1-D arrays) and the per-stim ``x_labels``. With
+    ``payload["log_y"]`` the y-axis is logarithmic and everything drawn uses
+    only heights > 0.
+    """
+    P = PLOT_PARAMS
+    clean_axes(ax)
+
+    all_data = payload["violin_data"]
+    resp_data = payload["violin_data_responders"]
+    x_label = payload["x_labels"]
+    n_cat = len(all_data)
+    log_y = payload.get("log_y", False)
+
+    def _shown(v):
+        v = np.asarray(v)
+        return v[v > 0] if log_y else v
+
+    all_idx = [i for i, v in enumerate(all_data) if len(_shown(v)) > 0]
+    resp_idx = [i for i, v in enumerate(resp_data) if len(_shown(v)) > 0]
+    if not all_idx:
+        return
+
+    _draw_half_violins(
+        ax, [_shown(all_data[i]) for i in all_idx], all_idx, side="left",
+        face=P["violin_face_all"], edge=P["violin_edge_all"],
+        label=legend_text(spec, "all", fill), log_y=log_y,
+    )
+    rng = np.random.default_rng(42)
+    for i in all_idx:
+        vd = _shown(all_data[i])
+        ax.scatter(
+            i + rng.uniform(*_SPLIT_SCATTER_X, size=len(vd)), vd,
+            color=P["scatter_color"],
+            alpha=P["scatter_alpha"],
+            s=_SPLIT_SCATTER_SIZE,
+            zorder=2.5, linewidths=0, rasterized=True,
+        )
+    if not resp_idx:
+        return
+    box_data = [_shown(resp_data[i]) for i in resp_idx]
+    _draw_half_violins(
+        ax, box_data, resp_idx,
+        side="right", face=P["violin_face"], edge=P["violin_edge"],
+        label=legend_text(spec, "responders", fill), log_y=log_y,
+    )
+
+    bp = ax.boxplot(
+        box_data,
+        positions=resp_idx,
+        widths=_SPLIT_BOX_WIDTH,
+        notch=True,
+        bootstrap=None,
+        patch_artist=True,
+        showfliers=False,
+        medianprops=dict(color=P["median_color"], linewidth=2.0),
+        boxprops=dict(
+            facecolor=(1.0, 1.0, 1.0, 0.5),
+            edgecolor=P["violin_edge"],
+            linewidth=1.2,
+        ),
+        whiskerprops=dict(color=P["violin_edge"], linewidth=1.2),
+        capprops=dict(color=P["violin_edge"], linewidth=1.2),
+        zorder=3,
+    )
+    for i, handle in enumerate(bp.get("medians", [])):
+        handle.set_label(legend_text(spec, "median", fill) if i == 0 else None)
+
+    means = [float(np.mean(v)) for v in box_data]
+    ax.scatter(
+        resp_idx, means,
+        marker="_",
+        color=P["mean_marker_color"],
+        s=120, linewidths=2.5,
+        zorder=6, label=legend_text(spec, "mean", fill),
+    )
+
+    if log_y:
+        # Violin bodies were added in log10 units, so their data limits are
+        # stale; set the range from the data, with headroom for the legend
+        y_max = max(_shown(all_data[i]).max() for i in all_idx)
+        ax.set_yscale("log")
+        ax.set_ylim(_SPLIT_LOG_YMIN, y_max * _SPLIT_LOG_HEADROOM)
+
+    ax.legend(fontsize=P["legend_fontsize_large"], loc="upper left");
 
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
                  fontweight=P["title_fontweight"])
@@ -222,20 +364,26 @@ def render_train_means(ax, payload, spec, *, fill):
 
 
 def iter_figures(blob, exp_name):
-    """Yield ``(spec_key, payload, fill)`` for the response-height violin, all
-    cells and responders only."""
+    """Yield ``(spec_key, payload, fill)`` for the response-height violins: all
+    cells, responders only, and the all-cells / responders split."""
     bundle = blob["data"]
-    for suffix, key in (("", ""), ("_responders", "_responders")):
-        fill = {
-            "exp_name": exp_name,
-            "metric": "height",
-            "subset_suffix": suffix,
-            "y_label": bundle["y_label"],
-            "title_core": bundle[f"title_core{key}"],
-            "n_total_cells": bundle["n_total_cells"],
-            "n_channels": bundle["n_channels"],
-            "n_total_responders": bundle["n_total_responders"],
-        }
-        payload = {"violin_data": bundle[f"violin_data{key}"],
+    base_fill = {
+        "exp_name": exp_name,
+        "metric": "height",
+        "y_label": bundle["y_label"],
+        "n_total_cells": bundle["n_total_cells"],
+        "n_channels": bundle["n_channels"],
+        "n_total_responders": bundle["n_total_responders"],
+    }
+    for suffix in ("", "_responders"):
+        fill = dict(base_fill, subset_suffix=suffix,
+                    title_core=bundle[f"title_core{suffix}"])
+        payload = {"violin_data": bundle[f"violin_data{suffix}"],
                    "x_labels": bundle["x_labels"]}
         yield ("response_violin", payload, fill)
+    payload = {"violin_data": bundle["violin_data"],
+               "violin_data_responders": bundle["violin_data_responders"],
+               "x_labels": bundle["x_labels"],
+               "log_y": True}
+    yield ("response_violin_split", payload,
+           dict(base_fill, title_core=bundle["title_core"]))
