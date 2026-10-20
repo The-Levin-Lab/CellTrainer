@@ -5,7 +5,7 @@ drawing each onto a ``subplot_mosaic`` axes. The panels keep
 identical fontsizes whether standalone or composed here because every render function
 sets its own title/labels at the locked rcParams point sizes, t
 
-Optional per-mosaic keys (all default to the prior behaviour, so existing
+Optional per-mosaic keys (all default to the prior behavior, so existing
 mosaics are unchanged):
 
 * ``gridspec_kw``  — forwarded to ``subplot_mosaic`` (e.g. unequal panel
@@ -156,10 +156,10 @@ MOSAICS = {
         "figsize": (PLOT_PARAMS["width_full"], 6.8),
         "experiments": ["c2c12_dmso_09APR26"],
         "titles": {
-            "a": "Responders-only: height",
-            "b": "Responders-only: width",
-            "c": "Mean height", "d": "Mean width", "e": "Returns",
-            "f": "Net height", "g": "Net width",
+            "a": "Peak heights",
+            "b": "Peak widths",
+            "c": "Mean peak heights", "d": "Mean peak widths", "e": "Returns",
+            "f": "Trend score peak heights", "g": "Trend score peak widths",
             "h": "Anticipation",
         },
         "ylabels": {

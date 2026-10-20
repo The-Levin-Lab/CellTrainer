@@ -7,7 +7,7 @@ self-contained bundle of CSV/NPZ/JSON files under
 
     <CHAMBER>_fluorescence_raw.csv          all segmented cells x all frames,
                                             uncorrected ROI mean intensity
-    <CHAMBER>_fluorescence_bgcorrected.csv  analysed cells x analysed frames,
+    <CHAMBER>_fluorescence_bgcorrected.csv  analyzed cells x analyzed frames,
                                             after polynomial background
                                             subtraction (+ dead-frame fill)
     <CHAMBER>_dff.csv                       (F - F0) / F0 of the above
@@ -15,7 +15,7 @@ self-contained bundle of CSV/NPZ/JSON files under
     <CHAMBER>_background.csv                per-frame background scalars
     <CHAMBER>_time_axis.csv                 per-frame minutes + stim flag
     <CHAMBER>_mask.npz / .png               frame-0 Cellpose label mask
-    <CHAMBER>_mask_preview.png              colour rendering of the above
+    <CHAMBER>_mask_preview.png              color rendering of the above
     <CHAMBER>_mask_analyzed_cells.npz/.png  cell-selection mask (C2C12 only)
     <CHAMBER>_metadata.json                 everything else needed to rerun
 
@@ -112,14 +112,14 @@ def _label_colors(n_labels):
 
 
 def _save_mask_preview(m16, png_path):
-    """Write an 8-bit colour rendering of a label mask."""
+    """Write an 8-bit color rendering of a label mask."""
     Image.fromarray(_label_colors(int(m16.max()))[m16], mode="RGB").save(
         png_path, optimize=True,
     )
 
 
 def _save_mask(mask, npz_path, png_path, preview_path):
-    """Save a label mask as compressed NPZ, 16-bit PNG, and colour preview."""
+    """Save a label mask as compressed NPZ, 16-bit PNG, and color preview."""
     m = np.asarray(mask)
     if m.max() > np.iinfo(np.uint16).max:
         raise ValueError(f"mask has {m.max()} labels — exceeds uint16")
@@ -174,7 +174,7 @@ def export_chamber(state, exp_name, ch, chamber, out_root):
     )
     n_frames_total = int(len(rframe_nums))
 
-    # ---- cell positions (tidy; analysed cells, full track length) ----------
+    # ---- cell positions (tidy; analyzed cells, full track length) ----------
     traj = state["traj_by_channel"][exp_name][ch]
     rows = []
     for cid, coords in traj.items():
@@ -313,8 +313,8 @@ def export_chamber(state, exp_name, ch, chamber, out_root):
 
     print(
         f"  {chamber:9s} cells raw={meta['n_cells_raw']:4d} "
-        f"analysed={meta['n_cells_analyzed']:4d} | frames "
-        f"total={n_frames_total:4d} analysed={meta['n_frames_analyzed']:4d} | "
+        f"analyzed={meta['n_cells_analyzed']:4d} | frames "
+        f"total={n_frames_total:4d} analyzed={meta['n_frames_analyzed']:4d} | "
         f"stims={len(stim_frames)}"
     )
     return meta

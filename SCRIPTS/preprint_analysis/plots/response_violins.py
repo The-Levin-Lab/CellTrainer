@@ -2,10 +2,10 @@
 
 Two standalone single-axis figures, ``pooled_response_violin_height_dff``
 (all cells) and ``pooled_response_violin_height_dff_responders``: an
-asymmetric half-violin + notched boxplot + jittered (grey) scatter + mean
+asymmetric half-violin + notched boxplot + jittered (gray) scatter + mean
 markers of the per-stimulus response height. A third,
 ``pooled_response_violin_height_dff_split`` (``render_split_violin``), puts
-the all-cells half-violin (grey, left) against the responders-only one
+the all-cells half-violin (gray, left) against the responders-only one
 (blue, right), each with its cells as dots, plus the responders' median and
 mean, grouped into trains on a log y-axis.
 
@@ -40,7 +40,7 @@ _VIOLIN_BOX_WIDTH = 0.18
 _VIOLIN_SCATTER_JITTER = 0.045
 # Split-violin geometry: full violin width (each half gets half), the
 # responders' summary marks (x offset into their half, median tick width),
-# and each half's dot band (x distance from the centre)
+# and each half's dot band (x distance from the center)
 _SPLIT_VIOLIN_WIDTH = 0.8
 _SPLIT_SUMMARY_DX = 0.13
 _SPLIT_MEDIAN_WIDTH = 0.22
@@ -147,7 +147,7 @@ def render_violin(ax, payload, spec, *, fill):
 def _draw_half_violins(ax, data, positions, *, side, face, edge, label,
                        alpha=0.85, log_y=False):
     """Half-violins of ``data`` at ``positions``, clipped to the ``side``
-    ("left" / "right") of each position; only the first body is labelled.
+    ("left" / "right") of each position; only the first body is labeled.
     With ``log_y`` the density is estimated on log10 of the (positive) data
     and mapped back, for a log y-axis."""
     vp = ax.violinplot(
@@ -175,7 +175,7 @@ def _draw_half_violins(ax, data, positions, *, side, face, edge, label,
 
 
 def render_split_violin(ax, payload, spec, *, fill):
-    """Split violin per stimulus: all cells left (grey), responders-only
+    """Split violin per stimulus: all cells left (gray), responders-only
     right, each half with its cells as jittered dots, and on the responders'
     half their median (black tick) and mean (diamond, joined within each train).
 

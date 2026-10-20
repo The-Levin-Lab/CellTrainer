@@ -345,7 +345,7 @@ def main():
     parser.add_argument("--shift_xy", type=float, nargs=2, default=[0, 0], help="Shift dx dy for frame")
     parser.add_argument("--save_interval", type=int, default=10, help="Save to disk every N frames")
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2),
-                        help="Worker processes for cell-centre extraction (default: half the CPUs)")
+                        help="Worker processes for cell-center extraction (default: half the CPUs)")
     parser.add_argument("--mask_timeout_sec", type=float, default=3600,
                         help="Exit with an error when no new mask appears for this long")
     parser.add_argument("--force_resume", action="store_true",

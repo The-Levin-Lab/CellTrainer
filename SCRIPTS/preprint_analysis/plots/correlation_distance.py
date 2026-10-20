@@ -132,7 +132,7 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
     """Scatter pairwise (distance, correlation), optionally split by pair class.
 
     When ``pair_classes`` is None or all-empty, falls back to a single fit.
-    The scatter clouds carry no legend entries; the two fit lines are labelled
+    The scatter clouds carry no legend entries; the two fit lines are labeled
     "Responders-only (Mantel p = …)" / "All cells (Mantel p = …)" from this
     channel's cached per-cell Mantel result. Returns True if anything was drawn
     (the caller adds the legend).
@@ -162,7 +162,7 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
                 legend_label=_mantel_line_label(PAIR_CLASS_LABEL["RR"], p_rr),
             )
         # All cells pooled (RR + NN + RN): one fit line over every pair, drawn
-        # over the already-coloured clouds without redrawing any scatter
+        # over the already-colored clouds without redrawing any scatter
         drew_any |= _fit_and_plot_subset(
             ax,
             pw_dist, pw_corr,
@@ -252,7 +252,7 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
                     edgecolors="none", zorder=1, rasterized=True,
                 )
         # Responder × responder (RR) pairs: blue scatter + fit line + band,
-        # points larger than the NN ones so they stand out of the grey cloud
+        # points larger than the NN ones so they stand out of the gray cloud
         rr_mask = merged_classes.get("RR")
         if rr_mask is not None and rr_mask.any():
             _fit_and_plot_subset(

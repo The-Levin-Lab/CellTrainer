@@ -1,7 +1,7 @@
 """Render function for the PCA figure (reads analysis_cache/<exp>/clustering.pkl).
 
 ``pooled_pca_only`` (PC1 vs PC2) draws the pooled-across-channels PCA scores
-(no clustering), responders in blue over grey non-responders. The responder
+(no clustering), responders in blue over gray non-responders. The responder
 mask comes from analysis_cache/<exp>/responders.pkl, matched on (channel,
 CellID); without that cache every point is one color. Label/title/suptitle text lives
 centrally in ``figures_spec.py``; the render function pulls it from the passed
@@ -28,7 +28,7 @@ def render_pca_only(ax, payload, spec, *, fill):
     """PCA scatter: PC1 vs PC2 (pooled across channels, no clustering).
 
     With ``payload["responder_mask"]`` (one bool per row of ``pcs``) the
-    responders are drawn in blue over the grey non-responders, matching the
+    responders are drawn in blue over the gray non-responders, matching the
     pair colors of the correlation-vs-distance panel.
     """
     P = PLOT_PARAMS
@@ -44,7 +44,7 @@ def render_pca_only(ax, payload, spec, *, fill):
         ax.scatter(pcs[~mask, 0], pcs[~mask, 1], color=PAIR_CLASS_COLORS["NN"],
                    alpha=P["scatter_alpha"], s=size, zorder=1,
                    label=legend_text(spec, "non_responders", fill), **style)
-        # Responders a bit larger so they stand out of the grey cloud
+        # Responders a bit larger so they stand out of the gray cloud
         ax.scatter(pcs[mask, 0], pcs[mask, 1], color=PAIR_CLASS_COLORS["RR"],
                    alpha=0.85, s=size * 2, zorder=2,
                    label=legend_text(spec, "responders", fill), **style)

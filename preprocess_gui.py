@@ -491,7 +491,7 @@ class MaxDistanceTab(QWidget):
 
         layout = QVBoxLayout(self)
 
-        group = QGroupBox("Max Distance (Delaunay Neighbours)")
+        group = QGroupBox("Max Distance (Delaunay Neighbors)")
         g_layout = QVBoxLayout(group)
 
         self.btn_compute = QPushButton("Compute from Segmentation")
@@ -559,12 +559,12 @@ class MaxDistanceTab(QWidget):
         self.state.max_distance = mean_dist
         self.spin_max_dist.setValue(mean_dist)
         self.lbl_info.setText(
-            f"Cell {chosen_id}: {len(neighbor_ids)} neighbours\n"
+            f"Cell {chosen_id}: {len(neighbor_ids)} neighbors\n"
             f"Distances: {np.round(dists, 1).tolist()}\n"
             f"Mean distance: {mean_dist:.1f} px"
         )
 
-        # ── Visualise in napari ───────────────────────────────────────────
+        # ── Visualize in napari ───────────────────────────────────────────
         for name in ["Delaunay Highlight", "Delaunay Centroids", "Delaunay Lines"]:
             _remove_layer(self.viewer, name)
 
@@ -584,7 +584,7 @@ class MaxDistanceTab(QWidget):
         _set_layer(self.viewer, pts, "Delaunay Centroids",
                    layer_type="points", face_color=colors, size=12)
 
-        # Lines to neighbours
+        # Lines to neighbors
         lines = []
         for nid in neighbor_ids:
             nr, nc = self._centroids_by_id[nid]
@@ -628,7 +628,7 @@ class ROITab(QWidget):
         self.spin_y.setMaximumWidth(SPIN_MAX_WIDTH)
         self.spin_y.setRange(-9999, 9999)
         self.spin_y.setValue(self.state.y_shift)
-        self.spin_y.setToolTip("Shift centre down (+) or up (-)")
+        self.spin_y.setToolTip("Shift center down (+) or up (-)")
         self.spin_y.valueChanged.connect(self._on_spin_changed)
         form.addRow("y_shift:", self.spin_y)
 
@@ -636,7 +636,7 @@ class ROITab(QWidget):
         self.spin_x.setMaximumWidth(SPIN_MAX_WIDTH)
         self.spin_x.setRange(-9999, 9999)
         self.spin_x.setValue(self.state.x_shift)
-        self.spin_x.setToolTip("Shift centre right (+) or left (-)")
+        self.spin_x.setToolTip("Shift center right (+) or left (-)")
         self.spin_x.valueChanged.connect(self._on_spin_changed)
         form.addRow("x_shift:", self.spin_x)
 

@@ -123,7 +123,7 @@ PLOT_PARAMS = {
     "superplot_dot_size": 4,
     "superplot_dot_alpha": 0.55,
     "superplot_mean_markersize": 6,
-    # Returns stacked bars: 5/5, 4/5, <=3/5 returned, dark -> light grey
+    # Returns stacked bars: 5/5, 4/5, <=3/5 returned, dark -> light gray
     "returns_bin_colors": ["#4d4d4d", "#a6a6a6", "#dedede"],
     "returns_bar_width": 0.7,
     "train_bar_group_width": 0.8,     # x span of one train's per-well bars
@@ -209,7 +209,7 @@ def add_mosaic_panel_labels(axd, letters=None, params=PLOT_PARAMS):
     """Letter every cell of a ``subplot_mosaic`` dict (a, b, c, ...).
 
     ``axd`` is the ``{label: ax}`` mapping returned by ``plt.subplot_mosaic``.
-    By default each cell is labelled with its own mosaic key; pass ``letters``
+    By default each cell is labeled with its own mosaic key; pass ``letters``
     (a ``{mosaic_key: letter}`` map) to override (e.g. when mosaic keys are not
     already the panel letters you want printed).
     """

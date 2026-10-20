@@ -108,21 +108,21 @@ def centroids_from_seg(seg: np.ndarray) -> dict:
 
 
 def all_mean_neighbor_distances(centroids_by_id: dict) -> dict:
-    """For every cell, compute mean distance to its Delaunay neighbours.
+    """For every cell, compute mean distance to its Delaunay neighbors.
     Returns {cell_id: mean_distance}."""
     if len(centroids_by_id) < 4:
         return {}
     ids = np.array(list(centroids_by_id.keys()))
     coords = np.array([centroids_by_id[i] for i in ids])
     tri = Delaunay(coords)
-    neighbour_sets: dict[int, set] = {int(i): set() for i in ids}
+    neighbor_sets: dict[int, set] = {int(i): set() for i in ids}
     for simplex in tri.simplices:
         for a in simplex:
             for b in simplex:
                 if a != b:
-                    neighbour_sets[int(ids[a])].add(int(ids[b]))
+                    neighbor_sets[int(ids[a])].add(int(ids[b]))
     out = {}
-    for cid, nbrs in neighbour_sets.items():
+    for cid, nbrs in neighbor_sets.items():
         if not nbrs:
             continue
         c = np.asarray(centroids_by_id[cid])

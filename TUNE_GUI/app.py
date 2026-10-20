@@ -511,10 +511,10 @@ def api_maxdistance_compute():
     if cell_id not in centroids:
         return jsonify({"ok": False, "error": f"Cell {cell_id} not found"}), 400
 
-    neighbour_ids = get_delaunay_neighbors(cell_id, centroids)
+    neighbor_ids = get_delaunay_neighbors(cell_id, centroids)
     cy, cx = centroids[cell_id]
     chosen = np.array([cy, cx])
-    nbr_coords = np.array([centroids[n] for n in neighbour_ids])
+    nbr_coords = np.array([centroids[n] for n in neighbor_ids])
     dists = np.linalg.norm(nbr_coords - chosen, axis=1)
     mean_dist = float(dists.mean()) if len(dists) else 0.0
 
@@ -527,7 +527,7 @@ def api_maxdistance_compute():
             "id": int(n),
             "xy": [float(centroids[n][1]), float(centroids[n][0])],
             "distance": float(d),
-        } for n, d in zip(neighbour_ids, dists)],
+        } for n, d in zip(neighbor_ids, dists)],
         "mean_distance": mean_dist,
         "visualization_url": (
             f"/api/maxdistance/visualization.png"
@@ -596,7 +596,7 @@ def api_maxdistance_visualization_png():
     for i, nid in enumerate(neighbor_ids):
         nr, nc = centroids[nid]
         ax.scatter(nc, nr, color="orange", s=50, zorder=5,
-                   label="Neighbours" if i == 0 else None)
+                   label="Neighbors" if i == 0 else None)
         ax.plot([cx, nc], [cy, nr], color="white", linewidth=0.8, alpha=0.65)
 
     all_rc = np.vstack([chosen_rc, nbr_coords]) if len(neighbor_ids) else np.array([chosen_rc])
@@ -607,7 +607,7 @@ def api_maxdistance_visualization_png():
     ax.set_ylim(rmax, rmin)
     ax.set_title(
         f"Frame {frame_idx} | Cell ID {cell_id} | "
-        f"{len(neighbor_ids)} Delaunay neighbours | Mean dist = {mean_dist:.1f} px",
+        f"{len(neighbor_ids)} Delaunay neighbors | Mean dist = {mean_dist:.1f} px",
         fontsize=11,
     )
     ax.legend(loc="upper right", fontsize=8)

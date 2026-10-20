@@ -102,16 +102,16 @@ def _facts_dff_pooled(payload, fill, spec):
 
 def _facts_pca(payload, fill, spec):
     if payload.get("responder_mask") is None:
-        colouring = "single colour (no clustering applied)."
+        coloring = "single color (no clustering applied)."
     else:
-        colouring = (
-            f"blue = responders ({fill['n_responders']}), grey = "
+        coloring = (
+            f"blue = responders ({fill['n_responders']}), gray = "
             f"non-responders ({fill['n_cells'] - fill['n_responders']}). "
             "The PCA is fitted to all cells; responder status only sets the "
-            "colour (no clustering applied).")
+            "color (no clustering applied).")
     facts = [
         f"PCA of {fill['n_cells']} cells, {fill['ch_label']}; one point per "
-        f"cell, {colouring}",
+        f"cell, {coloring}",
         f"PC 1 explains {fill['evr0_pct']:.1f}% of variance; "
         f"PC 2 explains {fill['evr1_pct']:.1f}%.",
     ]
@@ -148,7 +148,7 @@ def _facts_corr_channel(payload, fill, spec):
             )
     # All-cells fit + per-cell Mantel p
     n, s, r = _fit_stats(d, c)
-    facts.append(_corr_fit_line("All cells (grey line)", n, s, r))
+    facts.append(_corr_fit_line("All cells (gray line)", n, s, r))
     m_all = payload.get("mantel_all")
     if m_all and not m_all.get("insufficient"):
         facts.append(
@@ -160,7 +160,7 @@ def _facts_corr_channel(payload, fill, spec):
         n_nn = _n_valid(pc["NN"], d, c)
         if n_nn:
             facts.append(
-                f"Grey points = non-responder pairs ({n_nn}), no fit line.")
+                f"Gray points = non-responder pairs ({n_nn}), no fit line.")
     facts.append("Shaded band around each fit line = ±3 SEM.")
     return "Pearson r vs distance (per chamber)", facts
 
@@ -184,7 +184,7 @@ def _facts_corr_combined(payload, fill, spec):
                 f"mean per-channel r = {p_rr['mean_r']:.3f})."
             )
     n, s, r = _fit_stats(d, c)
-    facts.append(_corr_fit_line("All cells (grey line)", n, s, r))
+    facts.append(_corr_fit_line("All cells (gray line)", n, s, r))
     p_all = payload.get("p_all")
     if p_all is not None:
         facts.append(
@@ -196,7 +196,7 @@ def _facts_corr_combined(payload, fill, spec):
         n_nn = _n_valid(pc["NN"], d, c)
         if n_nn:
             facts.append(
-                f"Grey points = non-responder pairs ({n_nn}), no fit line.")
+                f"Gray points = non-responder pairs ({n_nn}), no fit line.")
     facts.append("Shaded band around each fit line = ±3 SEM.")
     return "Pearson r vs distance (pooled)", facts
 
@@ -222,11 +222,11 @@ def _facts_violin(payload, fill, spec):
          if same else f"cells per stimulus: {per_stim}."),
     ]
     if responders_only:
-        facts.append("Grey points = individual responder cells; "
+        facts.append("Gray points = individual responder cells; "
                      "non-responders are excluded.")
     else:
         facts.append(
-            "Grey points = individual cells (responders are NOT highlighted in "
+            "Gray points = individual cells (responders are NOT highlighted in "
             f"this panel; {fill['n_total_responders']} of "
             f"{fill['n_total_cells']} cells are responders).")
     facts.append(
@@ -247,13 +247,13 @@ def _facts_violin_split(payload, fill, spec):
         f"{len(payload['violin_data'])} stimuli, onsets (min): {onsets}"
         + (f"; grouped into trains of {payload['n_per_train']}, rests shaded."
            if payload.get("n_per_train") else "."),
-        f"Left half-violin (grey) = all cells ({', '.join(map(str, n_all))} "
+        f"Left half-violin (gray) = all cells ({', '.join(map(str, n_all))} "
         "per stimulus); right half-violin (blue) = responders only "
         f"({', '.join(map(str, n_resp))} per stimulus, "
         f"{fill['n_total_responders']} of {fill['n_total_cells']} cells).",
         "Each half-violin = kernel density, scaled to the same maximum "
         "width; the halves show shape, not cell count.",
-        "Dots = single cells, jittered within their half (grey: all cells; "
+        "Dots = single cells, jittered within their half (gray: all cells; "
         "blue: responders).",
         "On the responders' half: black tick = median; navy diamond = mean, "
         "joined within each train.",
@@ -356,7 +356,7 @@ def _facts_train_dyn_superplot(payload, fill, spec):
     n = ", ".join(str(len(v)) for v in payload["cell_values"])
     facts[0] = (
         f"{fill['cells_label']} (n = {n} per well); each cell's mean over the "
-        "train's pulses as a dot in its well's colour over a grey violin of all "
+        "train's pulses as a dot in its well's color over a gray violin of all "
         "cells; large markers = each well's mean, joined across trains.")
     return title, facts
 
@@ -499,7 +499,7 @@ FACTS_BY_SPEC = {
 OVERVIEWS = {
     "c2c12_chambers_dff_stack": (
         "C2C12 chamber stack: the three per-channel dF/F₀ trace panels "
-        "(relabelled Chamber A/B/C, together panel B) over the pooled "
+        "(relabeled Chamber A/B/C, together panel B) over the pooled "
         "responder mean (panel C). The chamber panels share one x- and "
         "y-scale; the pooled panel has its own zoomed y-range. Preprint "
         "panel A (schematic) is not generated here."),
@@ -510,7 +510,7 @@ OVERVIEWS = {
     "dmso_responder_overview": (
         "Cross-experiment DMSO responder overview: one cell line per row — "
         "the pooled responder-mean trace (left) beside its mean response to "
-        "stimulus #8 (right); C2C12 on top, PC-3 below. All y-axes relabelled "
+        "stimulus #8 (right); C2C12 on top, PC-3 below. All y-axes relabeled "
         "“fluorescence”."),
     "c2c12_ch3_dff_pair": (
         "C2C12 channel-3 dF/F₀ pair, schematic style: the corrected-"
@@ -696,9 +696,9 @@ def build_caption(name, experiments):
         elif mkey in titles_ov:
             notes.append(f"panel re-titled “{titles_ov[mkey]}”.")
         if mkey in ylabels_ov:
-            notes.append(f"y-axis relabelled “{ylabels_ov[mkey]}”.")
+            notes.append(f"y-axis relabeled “{ylabels_ov[mkey]}”.")
         if mkey in xlabels_ov:
-            notes.append(f"x-axis relabelled “{xlabels_ov[mkey]}”.")
+            notes.append(f"x-axis relabeled “{xlabels_ov[mkey]}”.")
         if mkey in xlims:
             lo, hi = xlims[mkey]
             notes.append(f"x-axis clipped to {lo:g}–{hi:g}.")

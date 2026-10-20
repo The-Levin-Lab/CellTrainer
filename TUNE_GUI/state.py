@@ -154,7 +154,7 @@ class SessionStore:
         self.experiments_root = os.path.realpath(experiments_root)
         self.lock = threading.Lock()
         self.state = PipelineState()
-        # Non-serialised runtime caches
+        # Non-serialized runtime caches
         self.temp_segmentation = None  # numpy array from last Cellpose run
         self.temp_segmentation_version = 0
         self.load()

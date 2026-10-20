@@ -173,7 +173,7 @@ def response_window_frames(state, exp_name, ch, cfg):
     frame offsets using this channel's median frame interval — so a fixed
     physical duration maps to the right frame count regardless of the
     channel's frame rate (C2C12 runs ~6x slower than PC3). The frame-based
-    ``cfg['response_window']`` is honoured directly when present; otherwise
+    ``cfg['response_window']`` is honored directly when present; otherwise
     a single-frame window at ``PEAK_OFFSET`` is used.
 
     Returns ``(lo, hi)`` — search columns ``[stim_col + lo, stim_col + hi)``.

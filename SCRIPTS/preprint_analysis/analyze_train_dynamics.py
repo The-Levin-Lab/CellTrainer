@@ -4,7 +4,7 @@
 Runs on the recording as ``prepare_state`` leaves it: for an experiment that
 sets ``cadence_match``, thinned to train 1's frame pattern
 (``common/cadence.py``). The per-pulse responses are the response-violin
-measurement, summarised with the wells (channels) as the replicates, once for
+measurement, summarized with the wells (channels) as the replicates, once for
 all cells and once for responders only:
 
   * train means, per measure: each well's mean ± SEM over its cells per train,

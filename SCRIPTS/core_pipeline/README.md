@@ -19,7 +19,7 @@ main README, Stage 1); run the Python scripts directly **from the project root**
 Segmentation runs on the GPU when CUDA is available; `--cpu` forces the CPU.
 `trajectories.py` polls for masks while segmentation runs. It gives up with a
 non-zero exit when no new mask appears for `--mask_timeout_sec` (default 1 h),
-and uses `--workers` processes (default: half the CPUs) to find cell centres.
+and uses `--workers` processes (default: half the CPUs) to find cell centers.
 
 ### Tracking
 

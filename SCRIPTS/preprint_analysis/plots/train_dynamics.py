@@ -10,8 +10,8 @@ Reads ``analysis_cache/<exp>/train_dynamics.pkl`` (written by
     Figure 6D renderer) with error bars and, for the net trend scores and
     anticipation, the no-effect line;
   * ``render_train_superplot`` — the same train means over the per-cell
-    values they summarise: a violin of every cell per train, each cell as a
-    dot in its well's colour, and each well's mean joined across trains;
+    values they summarize: a violin of every cell per train, each cell as a
+    dot in its well's color, and each well's mean joined across trains;
   * ``render_train_bars`` — the same train means as one bar per well,
     grouped by train;
   * ``render_returns_stack`` — the share of cells whose pulses returned to
@@ -72,7 +72,7 @@ def _pulse_x(n_pulses, n_per_train):
 
 
 def _draw_train_groups(ax, pulse_x, n_per_train):
-    """'Train t' over each group of pulses and a shaded, labelled rest between trains."""
+    """'Train t' over each group of pulses and a shaded, labeled rest between trains."""
     P = PLOT_PARAMS
     n_trains = len(pulse_x) // n_per_train
     for t in range(n_trains):
@@ -138,8 +138,8 @@ def render_train_superplot(ax, payload, spec, *, fill):
     """Train means as a SuperPlot: per-cell values behind the per-well means.
 
     ``cell_values`` holds one ``(n_cells, n_trains)`` array per well. Each
-    train gets a grey violin of every cell, the cells as dots in their well's
-    colour, and each well's mean as a large marker joined across trains. The
+    train gets a gray violin of every cell, the cells as dots in their well's
+    color, and each well's mean as a large marker joined across trains. The
     first→last bracket is the replicate-level test (``train_p``) and, with a
     ``chance`` level, a dashed line marks it and a star over a train its
     ``p_chance``, as in ``render_train_means``.
@@ -195,7 +195,7 @@ def render_train_superplot(ax, payload, spec, *, fill):
 
 def render_train_bars(ax, payload, spec, *, fill):
     """Train means as grouped bars: per train, one bar per well (mean ± SEM
-    over its cells) in the replicate colours. With a ``chance`` level a
+    over its cells) in the replicate colors. With a ``chance`` level a
     dashed line marks it and a star over a train its ``p_chance``; the
     first→last bracket is the replicate-level test (``train_p``), as in
     ``render_train_means``.
@@ -248,7 +248,7 @@ def returns_shares(cell_values, n_per_train):
 def render_returns_stack(ax, payload, spec, *, fill):
     """Returns to baseline as one stacked bar per train: the share of cells
     whose pulses returned 5, 4 or at most 3 times (mean of the wells' shares).
-    Each band is labelled inside the first bar; the first→last bracket is the
+    Each band is labeled inside the first bar; the first→last bracket is the
     replicate-level test on the mean returns (``train_p``)."""
     P = PLOT_PARAMS
     clean_axes(ax)

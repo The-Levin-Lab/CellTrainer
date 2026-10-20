@@ -354,7 +354,7 @@ closed-loop controller); napari/Qt only for the deprecated `preprocess_gui.py`.
 ## Live closed-loop microscopy / perturbation pipeline
 
 `CLOSED_LOOP_GUI/` is the **live acquisition + feedback system** that generated the
-acid-feedback experiments analysed above. A Flask web GUI watches incoming microscope
+acid-feedback experiments analyzed above. A Flask web GUI watches incoming microscope
 frames, segments cells with Cellpose, measures per-cell fluorescence, and drives an
 **ONIX hardware controller** (over HTTP) to dose acidic / neutral media in a closed
 loop. It needs a CUDA GPU and a networked ONIX2 server.

@@ -20,7 +20,7 @@ bundle** — see [Reproducing the analyses](#reproducing-the-analyses).
 
 ## Chambers
 
-| Directory | Cell line | Stimulus | Cells tracked | Cells analysed | Frames analysed |
+| Directory | Cell line | Stimulus | Cells tracked | Cells analyzed | Frames analyzed |
 |---|---|---|---|---|---|
 | `C2C12_A` | C2C12 | DMSO pulse (2 min) x15 | 417 | 185 | 553 |
 | `C2C12_B` | C2C12 | DMSO pulse (2 min) x15 | 364 | 276 | 553 |
@@ -32,11 +32,11 @@ bundle** — see [Reproducing the analyses](#reproducing-the-analyses).
 | `NRK_D` | NRK | Acid pulse (30 s), closed loop | 42 | 42 | 93 |
 
 C2C12 and PC-3 report a calcium indicator; NRK reports a genetically encoded
-pH/voltage reporter. NRK chambers are analysed over the first 30 min only, so
+pH/voltage reporter. NRK chambers are analyzed over the first 30 min only, so
 `n_frames_analyzed` is shorter than the full recording (`n_frames_total`).
 
-**Tracked vs analysed.** *Cells tracked* is every cell segmentation + tracking
-produced, and is the row count of `*_fluorescence_raw.csv`; *cells analysed* is
+**Tracked vs analyzed.** *Cells tracked* is every cell segmentation + tracking
+produced, and is the row count of `*_fluorescence_raw.csv`; *cells analyzed* is
 the row count of `*_fluorescence_bgcorrected.csv` and `*_dff.csv`. The two
 differ only for C2C12, where a manually drawn selection mask
 (`*_mask_analyzed_cells.npz`) restricts the analysis to the usable field of
@@ -51,17 +51,17 @@ Every file is prefixed with the chamber name (e.g. `C2C12_A_dff.csv`).
 
 | File | Contents |
 |---|---|
-| `*_fluorescence_raw.csv` | **Raw** per-cell mean ROI intensity. All segmented+tracked cells x all frames. No background correction, no normalisation. |
-| `*_fluorescence_bgcorrected.csv` | Background-subtracted fluorescence. Analysed cells x analysed frames. **This is the table the published analyses consume.** |
-| `*_dff.csv` | Normalised (F − F₀)/F₀ of the table above. |
-| `*_cell_positions.csv` | Tidy `cell_id, frame, x, y` tracks (pixels) for the analysed cells. Needed for the correlation-vs-distance / Mantel analysis. |
+| `*_fluorescence_raw.csv` | **Raw** per-cell mean ROI intensity. All segmented+tracked cells x all frames. No background correction, no normalization. |
+| `*_fluorescence_bgcorrected.csv` | Background-subtracted fluorescence. Analyzed cells x analyzed frames. **This is the table the published analyses consume.** |
+| `*_dff.csv` | Normalized (F − F₀)/F₀ of the table above. |
+| `*_cell_positions.csv` | Tidy `cell_id, frame, x, y` tracks (pixels) for the analyzed cells. Needed for the correlation-vs-distance / Mantel analysis. |
 | `*_background.csv` | Per-frame fitted-background scalars (`bg_sampled_mean`, `bg_fit_min`). |
 | `*_time_axis.csv` | Per-frame `minutes` since perfusion start, stimulus-onset flag, and whether the frame is inside the analysis window. |
 | `*_mask.npz`, `*_mask.png` | Frame-0 Cellpose label mask (`uint16`; label *L* = cell *L*, 0 = background). NPZ key `masks`; the PNG is a lossless 16-bit copy. **These look black in an image viewer — see [Viewing the masks](#viewing-the-masks).** |
-| `*_mask_preview.png` | Colour rendering of the mask, one colour per cell. For eyeballing the segmentation only — never use it as analysis input. |
+| `*_mask_preview.png` | Color rendering of the mask, one color per cell. For eyeballing the segmentation only — never use it as analysis input. |
 | `*_mask_analyzed_cells.npz/.png`, `*_mask_analyzed_cells_preview.png` | *C2C12 only* — the circle+area selection mask defining which segmented cells entered the analysis. |
 | `*_hardware_feedback_log.json` | *NRK only* — closed-loop controller record: per-frame mean luminosity, active setpoint, and the delivered decision. |
-| `*_metadata.json` | Stimulus frames/minutes, F₀ window, response window and direction, dead frames, analysed cell IDs, mask provenance, and the frame→minutes interpolation knots. |
+| `*_metadata.json` | Stimulus frames/minutes, F₀ window, response window and direction, dead frames, analyzed cell IDs, mask provenance, and the frame→minutes interpolation knots. |
 
 ### Table layout
 
@@ -92,11 +92,11 @@ cell sits below 1 % of full scale and the file appears uniformly black in any
 viewer that does not auto-scale. The pixel data is intact — only the display is
 misleading.
 
-To see the cells, either open `*_mask_preview.png` (already colourised), or
+To see the cells, either open `*_mask_preview.png` (already colorized), or
 auto-scale the label image:
 
 - **ImageJ / Fiji** — open `*_mask.png`, then Image ▸ Adjust ▸
-  Brightness/Contrast ▸ Auto (Image ▸ Lookup Tables ▸ Glasbey gives one colour
+  Brightness/Contrast ▸ Auto (Image ▸ Lookup Tables ▸ Glasbey gives one color
   per cell).
 - **Python**
 
@@ -124,7 +124,7 @@ lossy by construction, since it maps many cell IDs onto a repeating palette.
 5. **Dead-frame repair** *(PC-3)* — dropped/flash camera frames (listed in
    `metadata.json → dead_frames`) are masked and linearly interpolated.
 6. **Time clipping** *(NRK)* — analysis restricted to the first 30 min.
-7. **Normalisation** — F₀ is each cell's mean background-corrected
+7. **Normalization** — F₀ is each cell's mean background-corrected
    fluorescence over the frames before the first stimulus
    (`metadata.json → f0_baseline_frames`); `dF/F0 = (F − F₀)/F₀` → `*_dff.csv`.
 
@@ -181,8 +181,8 @@ themselves likewise cannot be re-run.
   produced together; use `*_cell_positions.csv` (frame 0) to locate a cell on
   the mask.
 - `*_fluorescence_raw.csv` contains *all* segmented+tracked cells, at full
-  recording length. The corrected and dF/F0 tables contain only the analysed
-  subset over the analysed window — see `n_cells_raw` vs `n_cells_analyzed` and
+  recording length. The corrected and dF/F0 tables contain only the analyzed
+  subset over the analyzed window — see `n_cells_raw` vs `n_cells_analyzed` and
   `analyzed_cell_ids` in `metadata.json`.
 - Positions are in pixels; the imaging calibration is 0.555 μm/pixel.
 - **NRK stimuli and the responder null.** An NRK stimulus frame

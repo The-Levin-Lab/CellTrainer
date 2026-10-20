@@ -278,7 +278,7 @@ function loadCellposeFrame(idx) {
   const cached = getFrameImage(idx);
   // If the bitmap is already decoded, switch instantly; otherwise let the
   // browser keep showing the previous frame until the new src finishes
-  // loading (default <img> behaviour, no white flash).
+  // loading (default <img> behavior, no white flash).
   img.src = cached.src;
   img.style.display = "block";
   $("cp-placeholder").style.display = "none";
@@ -550,11 +550,11 @@ async function mdCompute(cellId) {
   if (!res.ok) { $("md-info").textContent = res.error; return; }
   $("md-value").value = res.mean_distance.toFixed(1);
   $("md-info").textContent =
-    `Cell ${res.chosen_id}: ${res.neighbors.length} neighbours · ` +
+    `Cell ${res.chosen_id}: ${res.neighbors.length} neighbors · ` +
     `mean ${res.mean_distance.toFixed(1)} px · ` +
     `distances ${res.neighbors.map(n => n.distance.toFixed(1)).join(", ")}`;
   $("md-stats").value =
-    `cell ${res.chosen_id} · ${res.neighbors.length} neighbours · mean ${res.mean_distance.toFixed(1)} px`;
+    `cell ${res.chosen_id} · ${res.neighbors.length} neighbors · mean ${res.mean_distance.toFixed(1)} px`;
   $("md-visual").src = res.visualization_url;
   $("md-visual").style.display = "block";
   $("md-placeholder").style.display = "none";

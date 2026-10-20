@@ -38,12 +38,12 @@ tracking:
   max_distance: 174       # pixels a cell may move between frames
   grace_period: 3         # frames a lost cell is kept before its track ends
   radius: 2300            # circular ROI radius in pixels; 0 = no ROI
-  radius_y: 0             # ROI centre offset from the image centre
+  radius_y: 0             # ROI center offset from the image center
   radius_x: 0
   shift_frame: 358        # timepoint_NNNNN of the frame where the stage moved
   shift_xy: [0, 0]        # [dx, dy] applied from shift_frame on; [0, 0] = no shift
   save_interval: 100      # checkpoint every N frames
-  workers: 6              # optional (default 6): processes for cell-centre extraction
+  workers: 6              # optional (default 6): processes for cell-center extraction
 
 # Quick-look post-analysis (PostAnalysis.py; run_post_processes.sh). Not
 # recorded for chamber A, so these are placeholders.

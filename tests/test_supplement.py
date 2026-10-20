@@ -47,7 +47,7 @@ def _matrix(chamber, name):
 
 
 def _readme_table():
-    """{chamber: (tracked, analysed, frames)} from the README chamber table."""
+    """{chamber: (tracked, analyzed, frames)} from the README chamber table."""
     rows = {}
     with open(os.path.join(BUNDLE, "README.md"), encoding="utf-8") as f:
         for line in f:
@@ -92,7 +92,7 @@ def test_counts_agree(chamber):
 
 
 @pytest.mark.parametrize("chamber", CHAMBERS)
-def test_positions_cover_analysed_cells(chamber):
+def test_positions_cover_analyzed_cells(chamber):
     pos = pd.read_csv(_path(chamber, "cell_positions.csv"), **READ)
     assert set(pos["cell_id"]) == set(_meta(chamber)["analyzed_cell_ids"])
 
