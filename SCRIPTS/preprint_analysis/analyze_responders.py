@@ -2,8 +2,8 @@
 """Shared responder threshold + mask analysis (no plotting).
 
 Responders are scored by the aggregate per-stim Δ dF/F0 across all stimuli (see
-``common/responders.py``; cadence-matched for experiments that set
-``cadence_match``). This step computes the per-(experiment, channel)
+``common/responders.py``; on the cadence-thinned recording for experiments
+that set ``cadence_match``). This step computes the per-(experiment, channel)
 threshold and boolean mask ONCE and caches them to
 ``analysis_cache/<exp>/responders.pkl`` so every downstream analysis reads the
 same deterministic result (``rng_seed=42``) instead of recomputing it.

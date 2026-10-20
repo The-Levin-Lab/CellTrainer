@@ -25,8 +25,9 @@ PUBLISHED_RESPONDERS = {
     "C2C12_A": 14, "C2C12_B": 38, "C2C12_C": 23, "PC3": 136,
     "NRK_A": 28, "NRK_B": 57, "NRK_C": 33, "NRK_D": 41,
 }
-# C2C12 responder calls are cadence-matched since ANALYSIS_VERSION 3
-CADENCE_MATCHED_RESPONDERS = {"C2C12_A": 11, "C2C12_B": 32, "C2C12_C": 20}
+# C2C12 recordings are thinned to train 1's cadence since ANALYSIS_VERSION 4,
+# and measured with time-based windows (config time_windows)
+CADENCE_MATCHED_RESPONDERS = {"C2C12_A": 16, "C2C12_B": 36, "C2C12_C": 29}
 
 
 def _path(chamber, suffix):
@@ -147,7 +148,7 @@ def test_no_duplicate_cells(chamber):
 
 def test_responder_counts_from_bundle(tmp_path):
     """All experiments in one call must give the published responder counts,
-    except C2C12's cadence-matched ones."""
+    except C2C12's, whose recordings are thinned to train 1's cadence."""
     cache = tmp_path / "cache"
     subprocess.run(
         [sys.executable, "SCRIPTS/preprint_analysis/load_supplement.py",

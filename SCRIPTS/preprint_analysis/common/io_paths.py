@@ -14,7 +14,7 @@ from common.config import OUT_ROOT
 # Analysis cache
 # =============================================================================
 ANALYSIS_CACHE_DIR = os.path.join(OUT_ROOT, "analysis_cache")
-ANALYSIS_VERSION = 3
+ANALYSIS_VERSION = 4
 ANALYSIS_CACHE_PROTOCOL = pickle.HIGHEST_PROTOCOL  # matches bg_cache pickling
 
 

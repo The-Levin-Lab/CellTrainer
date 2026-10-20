@@ -217,6 +217,13 @@ def build_signal_matrix(state, exp_name, ch, cfg, *, signal):
     return values, df_indexed, frame_cols, frame_to_col
 
 
+def column_minutes(state, exp_name, ch, frame_cols):
+    """Minute of each signal-matrix column. Columns are the frames present,
+    so after cadence thinning a column index is not a frame number."""
+    nums = [int(str(c).lstrip("f")) for c in frame_cols]
+    return np.asarray(frames_to_min(state, exp_name, ch, nums), dtype=float)
+
+
 def score_running_extremum(per_stim, *, mode, n_per_train=LEARNING_STIMS_PER_TRAIN):
     """Count new running minima (``mode='min'``) or maxima (``mode='max'``) per train.
 

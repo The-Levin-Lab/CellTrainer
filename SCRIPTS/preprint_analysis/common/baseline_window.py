@@ -8,16 +8,51 @@ before the stim, which is more robust to instantaneous noise at the stim frame.
 
 import numpy as np
 
+from common.config import PRESTIM_BASELINE_FRAMES
 
-def prestim_baseline_values(values_by_col, stim_col, *, n_pre=5):
-    """Per-cell mean over ``[stim_col - n_pre, stim_col)``.
+# Slack (minutes) so a frame exactly on a time-window edge counts as inside
+_EDGE_MIN = 1e-6
+
+
+def stim_windows(cfg, col_min, stim_col, frame_window, *,
+                 n_pre=PRESTIM_BASELINE_FRAMES):
+    """Baseline and response-window columns of the stimulus at ``stim_col``.
+
+    Returns ``(base, win)``, two half-open ``(lo, hi)`` column ranges: the
+    baseline is the mean over ``base``, the response extremum is searched over
+    ``win``. With ``cfg["time_windows"]`` both are physical time around the
+    stimulus column's minute (``col_min``, minute of every column, ascending):
+    ``base`` holds every column ``baseline_window_minutes`` = (near, far)
+    minutes before it, ``win`` every column ``response_window_minutes`` =
+    (lo, hi) minutes after it, edges included. Otherwise ``base`` is the
+    ``n_pre`` columns before the stimulus and ``win`` the ``frame_window``
+    offsets after it (``common.time_axis.response_window_frames``).
+    """
+    sc = int(stim_col)
+    if not cfg.get("time_windows"):
+        lo, hi = frame_window
+        return (max(0, sc - n_pre), sc), (sc + lo, sc + hi)
+    t = col_min[sc]
+    near, far = cfg["baseline_window_minutes"]
+    lo_min, hi_min = cfg["response_window_minutes"]
+    base = (int(np.searchsorted(col_min, t - far - _EDGE_MIN, side="left")),
+            int(np.searchsorted(col_min, t - near + _EDGE_MIN, side="right")))
+    win = (int(np.searchsorted(col_min, t + lo_min - _EDGE_MIN, side="left")),
+           int(np.searchsorted(col_min, t + hi_min + _EDGE_MIN, side="right")))
+    return base, win
+
+
+def prestim_baseline_values(values_by_col, stim_col, *, n_pre=5, cols=None):
+    """Per-cell mean over the columns ``cols = (lo, hi)``, by default
+    ``[stim_col - n_pre, stim_col)``.
 
     Falls back to the stim-frame value when the pre-stim window is empty
     (e.g. ``stim_col == 0``).
     """
     n_cells, n_cols = values_by_col.shape
-    lo = max(0, int(stim_col) - int(n_pre))
-    hi = int(stim_col)
+    if cols is None:
+        cols = (int(stim_col) - int(n_pre), int(stim_col))
+    lo, hi = max(0, int(cols[0])), min(n_cols, int(cols[1]))
     if lo >= hi:
         return values_by_col[:, max(0, int(stim_col))].astype(float)
     return np.nanmean(values_by_col[:, lo:hi], axis=1)

@@ -8,107 +8,117 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "SCRIPTS", "preprint_analysis"))
 
-from common.baseline_window import (
-    per_cell_response_delta_with_baseline,
-    prestim_baseline_values,
-)
 from common.cadence import (
     acquisition_grid,
-    cadence_matched_responses,
-    delta_on_columns,
-    fast_sampled,
-    train1_matched_columns,
+    thin_to_train1_cadence,
+    train1_cadence_keep,
 )
 
 STEP_S = 20.0                                   # acquisition grid step
 K = 5                                           # pulses per train
 PULSE_STEPS = [60, 90, 120, 150, 180,           # train 1, minutes 20-60
                300, 330, 360, 390, 420]         # train 2, minutes 100-140
-WINDOW = (1, 8)
+SPARSE_UNTIL = 240                              # grid step where acquisition turns dense
 N_PRE = 5
 
 
-def _recording(sparse_until_step, n_steps=600, n_cells=6, seed=0):
-    """Frame minutes, grid steps, stim columns and a spiky signal.
+def _recording(sparse_until_step=SPARSE_UNTIL, n_steps=480, skip_every=2):
+    """Frame minutes, grid steps and stim columns.
 
-    Before ``sparse_until_step`` only every other grid step is acquired.
+    Before ``sparse_until_step`` only every ``skip_every``-th grid step is
+    acquired.
     """
     steps = np.arange(n_steps)
-    steps = steps[(steps >= sparse_until_step) | (steps % 2 == 0)]
+    steps = steps[(steps >= sparse_until_step) | (steps % skip_every == 0)]
     mins = steps * STEP_S / 60
     stim_cols = [int(np.searchsorted(steps, s)) for s in PULSE_STEPS]
-    rng = np.random.default_rng(seed)
-    values = rng.normal(0, 0.05, (n_cells, steps.size))
-    for s in PULSE_STEPS:
-        t = mins - s * STEP_S / 60
-        amp = rng.uniform(0.5, 2.0, (n_cells, 1))
-        values += np.where(t >= 0.5, amp * np.exp(-np.clip(t - 0.5, 0, None) / 1.5), 0)
-    return mins, steps, stim_cols, values
-
-
-def _full_matrix(values, mins, stim_cols, cap_cols):
-    """The pipeline's measurement on the unthinned matrix."""
-    heights, widths = [], []
-    for sc in stim_cols:
-        base = prestim_baseline_values(values, sc, n_pre=N_PRE)
-        h, w = per_cell_response_delta_with_baseline(
-            values, sc, "increase", WINDOW, base, return_width=True,
-            cap_col=min(sc + cap_cols, values.shape[1] - 1),
-            frame_to_min_fn=lambda f: mins[np.asarray(f)],
-        )
-        heights.append(h)
-        widths.append(w)
-    return np.array(heights), np.array(widths)
+    return mins, steps, stim_cols
 
 
 def test_grid_counts_skipped_acquisitions():
-    mins, steps, _, _ = _recording(sparse_until_step=240)
+    mins, steps, _ = _recording()
     assert np.array_equal(acquisition_grid(mins), steps)
 
 
+def test_uniform_cadence_keeps_everything():
+    mins, _, stim_cols = _recording(sparse_until_step=0)
+    assert train1_cadence_keep(mins, stim_cols, n_pre=N_PRE, n_per_train=K).all()
+
+
+def test_slow_stretch_and_stimuli_are_kept():
+    mins, steps, stim_cols = _recording()
+    keep = train1_cadence_keep(mins, stim_cols, n_pre=N_PRE, n_per_train=K)
+    assert keep[steps < SPARSE_UNTIL].all()
+    assert keep[stim_cols].all()
+
+
 def test_later_pulses_copy_train1_offsets():
-    mins, _, stim_cols, _ = _recording(sparse_until_step=240)
-    grid = acquisition_grid(mins)
+    mins, steps, stim_cols = _recording()
+    keep = train1_cadence_keep(mins, stim_cols, n_pre=N_PRE, n_per_train=K)
+    kept = steps[keep]
     for i in range(K, 2 * K):
-        own = train1_matched_columns(grid, mins, stim_cols, i)
-        ref = train1_matched_columns(grid, mins, stim_cols, i - K)
-        offsets = grid[own] - grid[stim_cols[i]]
-        assert np.array_equal(offsets, grid[ref] - grid[stim_cols[i - K]])
-        # Train 1 is sparse here, so the dense train-2 pulse keeps every other step
-        assert np.all(offsets % 2 == 0)
+        k = i - K
+        lead = PULSE_STEPS[k] - steps[stim_cols[k] - N_PRE]
+        hi = (PULSE_STEPS[i + 1] - PULSE_STEPS[i]) if i + 1 < 2 * K else 60
+        # Kept offsets from the stimulus, from its baseline to the next pulse's
+        own = kept[(kept >= PULSE_STEPS[i] - lead) & (kept < PULSE_STEPS[i] + hi - lead)]
+        ref = kept[(kept >= PULSE_STEPS[k] - lead) & (kept < PULSE_STEPS[k] + hi - lead)]
+        assert np.array_equal(own - PULSE_STEPS[i], ref - PULSE_STEPS[k])
+    # Train 1 is sampled every other step, so the thinned dense stretch is too
+    assert set(np.diff(kept)) == {2}
 
 
-@pytest.mark.parametrize("sparse_until_step", [240, 0])
-def test_train1_equals_full_matrix(sparse_until_step):
-    mins, _, stim_cols, values = _recording(sparse_until_step)
-    cap_cols = int(np.min(np.diff(stim_cols)))
-    per_stim, _ = cadence_matched_responses(
-        values, mins, stim_cols, WINDOW, cap_cols, n_pre=N_PRE, n_per_train=K,
-    )
-    heights, widths = _full_matrix(values, mins, stim_cols, cap_cols)
-    assert np.array_equal(per_stim["height"][:K], heights[:K])
-    assert np.array_equal(per_stim["width"][:K], widths[:K])
-    if sparse_until_step == 0:
-        # Uniform cadence: nothing is thinned, every pulse matches the pipeline
-        assert np.array_equal(per_stim["height"], heights)
-        assert np.array_equal(per_stim["width"], widths)
+def test_tail_past_train1_pattern_raises():
+    """Train 1's pattern reaches 60 steps past its last pulse; a longer tail
+    after the last train cannot be copied."""
+    mins, _, stim_cols = _recording(n_steps=600)
+    with pytest.raises(ValueError, match="no train-1 frame pattern"):
+        train1_cadence_keep(mins, stim_cols, n_pre=N_PRE, n_per_train=K)
 
 
-def test_fast_sampled_marks_dense_train():
-    mins, _, stim_cols, _ = _recording(sparse_until_step=240)
-    grid = acquisition_grid(mins)
-    fast = [fast_sampled(grid, sc, WINDOW, n_pre=N_PRE) for sc in stim_cols]
-    assert fast == [False] * K + [True] * K
+def test_irregular_slow_pattern_is_copied():
+    """A 1,2,1,2,2 gap pattern (C2C12-like) is copied around each pulse."""
+    pattern = np.array([1, 2, 1, 2, 2])
+    slow = np.concatenate([[0], np.cumsum(np.tile(pattern, 60))])
+    slow = slow[slow < SPARSE_UNTIL]
+    steps = np.concatenate([slow, np.arange(SPARSE_UNTIL, 480)])
+    pulse_steps = [int(slow[np.searchsorted(slow, s)]) for s in PULSE_STEPS[:K]]
+    pulse_steps += PULSE_STEPS[K:]
+    mins = steps * STEP_S / 60
+    stim_cols = [int(np.searchsorted(steps, s)) for s in pulse_steps]
+    keep = train1_cadence_keep(mins, stim_cols, n_pre=N_PRE, n_per_train=K)
+    kept = steps[keep]
+    for i in range(K, 2 * K):
+        k = i - K
+        # Baseline and the first 12 kept frames after the pulse match train 1's offsets
+        j1, j = np.searchsorted(kept, pulse_steps[k]), np.searchsorted(kept, pulse_steps[i])
+        assert np.array_equal(kept[j - N_PRE:j + 13] - pulse_steps[i],
+                              kept[j1 - N_PRE:j1 + 13] - pulse_steps[k])
+    # Gaps stay within what the slow stretch shows, apart from template seams
+    gaps = np.diff(kept[kept >= SPARSE_UNTIL])
+    assert np.isin(gaps, [1, 2]).mean() > 0.97
 
 
-def test_delta_on_columns_equals_cadence_heights():
-    mins, _, stim_cols, values = _recording(sparse_until_step=240)
-    grid = acquisition_grid(mins)
-    per_stim, _ = cadence_matched_responses(
-        values, mins, stim_cols, WINDOW, int(np.min(np.diff(stim_cols))),
-        n_pre=N_PRE, n_per_train=K,
-    )
-    for i, sc in enumerate(stim_cols):
-        keep = train1_matched_columns(grid, mins, stim_cols, i, n_per_train=K)
-        heights = delta_on_columns(values, keep, sc, "increase", WINDOW, n_pre=N_PRE)
-        assert np.array_equal(heights, per_stim["height"][i])
+def test_thin_state_drops_frames_from_traces_and_positions():
+    mins, steps, stim_cols = _recording()
+    frames = np.arange(steps.size)
+    exp, ch = "exp", "ch"
+    lum = {str(c): {f"f{f}": float(f) for f in frames} for c in range(3)}
+    traj = {str(c): {f"{a}{f}": 1.0 for f in frames for a in "xy"} for c in range(3)}
+    state = {
+        "corrected_lum": {exp: {ch: lum}},
+        "traj_by_channel": {exp: {ch: traj}},
+        "frame_minutes_src": {exp: {ch: (frames.astype(float), mins)}},
+    }
+    cfg = {exp: {"cadence_match": True, "channels": [ch],
+                 "stim_frames": {ch: [int(frames[c]) for c in stim_cols]}}}
+    keep = train1_cadence_keep(mins, stim_cols)
+    thin_to_train1_cadence(cfg, state)
+    for c in range(3):
+        assert sorted(int(k[1:]) for k in lum[str(c)]) == frames[keep].tolist()
+        assert sorted(int(k[1:]) for k in traj[str(c)] if k[0] == "x") == frames[keep].tolist()
+    # Experiments without the flag are untouched
+    cfg[exp]["cadence_match"] = False
+    lum[str(0)]["f1"] = 1.0
+    thin_to_train1_cadence(cfg, state)
+    assert "f1" in lum[str(0)]

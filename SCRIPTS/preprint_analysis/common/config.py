@@ -68,16 +68,15 @@ LEARNING_STIMS_PER_TRAIN = 5  # Each DMSO train is 5 pulses (3 trains/expt).
 
 
 # =============================================================================
-# Cadence matching (frame-rate correction, used by analyze_train_dynamics.py
-# and by the responder calls of experiments that set "cadence_match")
+# Cadence matching (frame-rate correction for experiments that set
+# "cadence_match")
 # =============================================================================
 # C2C12 frames arrive at mixed ~21 s / ~42 s gaps until minute ~89, then at a
-# steady ~21 s, so train 1 is sampled more sparsely than trains 2-3. Before
-# measuring, each pulse of a later train is thinned to copy the frame pattern
-# around the matching pulse of train 1 (common/cadence.py).
+# steady ~21 s, so train 1 is sampled more sparsely than trains 2-3. Before any
+# analysis, the fast-sampled stretch is thinned to copy the frame pattern
+# around the matching train-1 pulse (common/cadence.py).
 CADENCE_MATCH = {
     "fast_frame_s": 30,          # gaps below this set the acquisition grid step (~21 s)
-    "template_span_min": 15.0,   # minutes either side of a train-1 pulse copied as its template
 }
 
 
@@ -109,6 +108,16 @@ CADENCE_MATCH = {
 # response_window (optional, frame-based fallback):
 #   (lo, hi) frame offsets — search [stim+lo, stim+hi). Used only when
 #   'response_window_minutes' is absent.
+#
+# time_windows (optional, with 'response_window_minutes' and
+# 'baseline_window_minutes'):
+#   True takes both windows literally in physical time around each stimulus
+#   (common.baseline_window.stim_windows) instead of as frame counts: the
+#   response extremum is searched over every frame 'response_window_minutes'
+#   after onset, and the baseline is the mean of every frame
+#   'baseline_window_minutes' = (near, far) minutes BEFORE onset. Without it,
+#   the baseline is the PRESTIM_BASELINE_FRAMES frames before the stimulus and
+#   the response window is 'response_window_minutes' converted to a frame count.
 EXPERIMENTS = {
     "c2c12_dmso_09APR26": {
         "dir": "EXPERIMENTS/other/c2c12_dmso_pulses_perfusion_09APR26",
@@ -128,14 +137,16 @@ EXPERIMENTS = {
         "stim_label": "DMSO pulse (2 min)",
         # DMSO drives luminosity *up* — the response is the post-stim maximum.
         "response_direction": "increase",
-        # Search for the response extremum 0.5–5.0 min after stim onset.
-        # Specified in physical time (not frames) and converted per channel
-        # via timestamps: C2C12 runs ~6x slower than PC3, so a fixed frame
-        # window would cover a different physical duration in each.
+        # Search for the response extremum 0.5–5.0 min after stim onset, over
+        # the baseline = mean of the frames 0.5–3.0 min before onset. Both are
+        # physical time (time_windows), not frame counts, because the frame
+        # gap changes within the recording.
         "response_window_minutes": (0.5, 5.0),
+        "baseline_window_minutes": (0.5, 3.0),
+        "time_windows": True,
         # Frames come at mixed ~21/42 s gaps until minute ~89, then every
-        # ~21 s: responder calls measure every pulse at train 1's frame
-        # pattern (CADENCE_MATCH above)
+        # ~21 s: the frames after minute ~89 are thinned to train 1's frame
+        # pattern before any analysis (CADENCE_MATCH above)
         "cadence_match": True,
         "timestamps": {
             "channel 1": f"{DATA_DIR}/c2c12_dmso_09APR26/timestamps/C2C12 DMSO perfusion 09APR26 channel 1 timestamps.csv",

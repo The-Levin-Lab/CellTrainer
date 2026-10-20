@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Cadence-matched train dynamics (no plotting) → analysis_cache/<exp>/train_dynamics.pkl.
 
-Each pulse of trains 2+ is measured at train 1's frame pattern
-(``common/cadence.py``), so the response window, pre-stim baseline and width
-cap cover the same minutes in every train. The responses are then summarised
-with the wells (channels) as the replicates, once for all cells and once for
-responders only:
+Runs on the recording as ``prepare_state`` leaves it: for an experiment that
+sets ``cadence_match``, thinned to train 1's frame pattern
+(``common/cadence.py``). The per-pulse responses are the response-violin
+measurement, summarised with the wells (channels) as the replicates, once for
+all cells and once for responders only:
 
   * train means, per measure: each well's mean ± SEM over its cells per train,
     and a one-sample t-test of the per-well last − first train difference.
@@ -19,9 +19,7 @@ responders only:
     ratio over pulses 2..K, 0 for a flat curve) tested against 0 across wells.
 
 Runs on DMSO experiments whose channels share one pulse count that divides into
-at least two whole trains. Train 1 keeps all its frames, so its per-cell train
-means must equal ``analyze_response_violins.per_train_cell_means``; the
-analysis stops if they don't.
+at least two whole trains.
 """
 
 import os
@@ -32,15 +30,15 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze_responders import get_responder_masks
-from analyze_response_violins import per_train_cell_means
-from common.cadence import cadence_matched_responses
+from analyze_response_violins import per_stim_cell_responses, width_caps
+from common.baseline_window import stim_windows
 from common.cli import parse_args
 from common.config import LEARNING_STIMS_PER_TRAIN, cell_line_label
 from common.io_paths import save_analysis_cache
 from common.pipeline import prepare_state
 from common.stats import one_sample_t_dz, sem
-from common.stim_helpers import build_signal_matrix, score_running_extremum
-from common.time_axis import frames_to_min, response_window_frames
+from common.stim_helpers import build_signal_matrix, column_minutes, score_running_extremum
+from common.time_axis import response_window_frames
 
 CELL_SETS = ("all", "responders")
 METRICS = ("height", "width")
@@ -66,34 +64,32 @@ def _eligible(cfg):
 
 
 def _measure_well(state, exp_name, ch, cfg):
-    """Cadence-matched per-pulse height/width for every cell of one well.
+    """Per-pulse height/width for every cell of one well, and the minutes each
+    pulse's response window, pre-stim baseline and width cap cover.
 
-    Returns ``(per_stim, spans)`` from ``cadence_matched_responses``, after
-    checking that train 1 reproduces the pipeline's per-cell train means.
+    Returns ``(per_stim, spans)``: ``per_stim`` maps ``"height"`` and
+    ``"width"`` to ``(n_stims, n_cells)`` arrays, ``spans`` is ``(n_stims, 3)``.
     """
-    values, _, _, frame_to_col = build_signal_matrix(
+    per_stim = {
+        m: per_stim_cell_responses(state, exp_name, ch, cfg, metric=m, signal="dff")
+        for m in METRICS
+    }
+    _, _, frame_cols, frame_to_col = build_signal_matrix(
         state, exp_name, ch, cfg, signal="dff",
     )
-    mins = np.asarray(
-        frames_to_min(state, exp_name, ch, np.arange(values.shape[1])), float,
-    )
+    col_min = column_minutes(state, exp_name, ch, frame_cols)
     stim_cols = [frame_to_col[p] for p in cfg["stim_frames"][ch]]
-    # Same uniform width cap as analyze_response_violins
-    cap_cols = int(np.min(np.diff(stim_cols)))
-    per_stim, spans = cadence_matched_responses(
-        values, mins, stim_cols, response_window_frames(state, exp_name, ch, cfg),
-        cap_cols, direction=cfg.get("response_direction", "increase"),
-    )
-    for metric in METRICS:
-        pipeline, _ = per_train_cell_means(
-            state, exp_name, ch, cfg, metric=metric, signal="dff",
-        )
-        if not np.allclose(pipeline[:, 0], cell_train_values(metric, per_stim)[:, 0],
-                           equal_nan=True):
-            raise RuntimeError(
-                f"{exp_name} / {ch} ({metric}): cadence-matched train 1 differs "
-                "from the pipeline's measurement"
-            )
+    window = response_window_frames(state, exp_name, ch, cfg)
+    # Same windows and width cap as per_stim_cell_responses
+    caps = width_caps(cfg, col_min, stim_cols, col_min.size)
+    last = col_min.size - 1
+    spans = []
+    for sc, cap in zip(stim_cols, caps):
+        base, win = stim_windows(cfg, col_min, sc, window)
+        spans.append((col_min[min(win[1] - 1, last)] - col_min[sc],
+                      col_min[sc] - col_min[base[0]],
+                      col_min[min(cap, last)] - col_min[sc]))
+    spans = np.array(spans)
     return per_stim, spans
 
 

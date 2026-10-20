@@ -16,18 +16,18 @@ from analyze_responders import get_responder_masks
 from common.baseline_window import (
     per_cell_response_delta_with_baseline,
     prestim_baseline_values,
+    stim_windows,
 )
 from common.cli import parse_args
 from common.config import (
     LEARNING_STIMS_PER_TRAIN,
     PEAK_OFFSET,
-    PRESTIM_BASELINE_FRAMES,
     cell_line_label,
 )
 from common.io_paths import save_analysis_cache
 from common.pipeline import prepare_state
 from common.stats import friedman_with_posthoc, inferential_caveat, one_sample_t_dz
-from common.stim_helpers import build_signal_matrix, compute_stim_caps
+from common.stim_helpers import build_signal_matrix, column_minutes, compute_stim_caps
 from common.time_axis import frames_to_min, response_window_frames
 
 
@@ -37,6 +37,73 @@ METRICS = ("height", "width")
 # =============================================================================
 # Per-channel response arrays
 # =============================================================================
+def width_caps(cfg, col_min, stim_cols, n_cols):
+    """Width-search cap column of every stimulus: the smallest stimulus
+    spacing after it, in minutes with ``cfg["time_windows"]``, else in
+    columns (to the recording end when there is a single stimulus)."""
+    if cfg.get("time_windows") and len(stim_cols) >= 2:
+        min_isi = float(np.min(np.diff(col_min[stim_cols])))
+        return [
+            int(np.searchsorted(col_min, col_min[c] + min_isi + 1e-6, side="right")) - 1
+            for c in stim_cols
+        ]
+    if len(stim_cols) >= 2:
+        uniform_cap = int(np.min(np.diff(stim_cols)))
+    else:
+        uniform_cap = max(0, n_cols - 1 - stim_cols[0])
+    return compute_stim_caps(stim_cols, n_cols, uniform_cap_cols=uniform_cap)
+
+
+def per_stim_cell_responses(state, exp_name, ch, cfg, *, metric, signal="lum"):
+    """``(n_stims, n_cells)`` per-cell response to every stimulus of one channel.
+
+    Height is the response-window extremum minus the pre-stim baseline; width
+    runs from the stimulus to the return to baseline, capped at the smallest
+    stimulus spacing so widths compare across pulses with uneven spacing. The
+    windows come from ``stim_windows``; with ``cfg["time_windows"]`` the width
+    cap is the smallest spacing in minutes, else in columns. A stimulus
+    outside the recording leaves an all-NaN row.
+    """
+    direction = cfg.get("response_direction", "increase")
+    window = response_window_frames(state, exp_name, ch, cfg)
+    stim_frames = cfg["stim_frames"][ch]
+    values, _, frame_cols, frame_to_col = build_signal_matrix(
+        state, exp_name, ch, cfg, signal=signal,
+    )
+    n_cells, n_cols = values.shape
+
+    valid_stim_cols = [frame_to_col[p] for p in stim_frames if p in frame_to_col]
+    col_min = column_minutes(state, exp_name, ch, frame_cols)
+    if metric == "width" and valid_stim_cols:
+        caps = width_caps(cfg, col_min, valid_stim_cols, n_cols)
+    else:
+        caps = []
+    cap_for_col = dict(zip(valid_stim_cols, caps))
+
+    def _c2m(cols):
+        return col_min[np.asarray(cols, dtype=int)]
+
+    per_stim = np.full((len(stim_frames), n_cells), np.nan)
+    for i, p in enumerate(stim_frames):
+        if p not in frame_to_col:
+            continue
+        col = frame_to_col[p]
+        base, win = stim_windows(cfg, col_min, col, window)
+        baseline = prestim_baseline_values(values, col, cols=base)
+        win_off = (win[0] - col, win[1] - col)
+        if metric == "width":
+            _, per_stim[i] = per_cell_response_delta_with_baseline(
+                values, col, direction, win_off, baseline,
+                return_width=True, cap_col=cap_for_col[col],
+                frame_to_min_fn=_c2m,
+            )
+        else:
+            per_stim[i] = per_cell_response_delta_with_baseline(
+                values, col, direction, win_off, baseline,
+            )
+    return per_stim
+
+
 def _per_channel_stim_response_arrays(
     state, exp_name, ch, cfg, *, metric, signal="lum", responder_mask=None,
 ):
@@ -49,57 +116,17 @@ def _per_channel_stim_response_arrays(
     array marking which of the (NaN-dropped) per-cell values belong to a
     responder cell. When ``responder_mask`` is None every entry is False.
     """
-    direction = cfg.get("response_direction", "increase")
-    window = response_window_frames(state, exp_name, ch, cfg)
-
     stim_frames = cfg["stim_frames"][ch]
-    values, df_indexed, frame_cols, frame_to_col = build_signal_matrix(
-        state, exp_name, ch, cfg, signal=signal,
+    per_stim = per_stim_cell_responses(
+        state, exp_name, ch, cfg, metric=metric, signal=signal,
     )
-    n_cells, n_cols = values.shape
-
-    valid_stim_cols = [frame_to_col[p] for p in stim_frames if p in frame_to_col]
-    if metric == "width" and valid_stim_cols:
-        if len(valid_stim_cols) >= 2:
-            uniform_cap = int(np.min(np.diff(valid_stim_cols)))
-        else:
-            uniform_cap = max(0, n_cols - 1 - valid_stim_cols[0])
-        caps = compute_stim_caps(
-            valid_stim_cols, n_cols, uniform_cap_cols=uniform_cap,
-        )
-    else:
-        caps = []
-    cap_for_col = dict(zip(valid_stim_cols, caps))
-
-    def _f2m(frames):
-        return frames_to_min(state, exp_name, ch, frames)
+    n_cells = per_stim.shape[1]
 
     violin_data = []
     responder_data = []
-    for p in stim_frames:
-        if p not in frame_to_col:
-            violin_data.append(np.array([]))
-            responder_data.append(np.array([], dtype=bool))
-            continue
-        col = frame_to_col[p]
-        baseline = prestim_baseline_values(
-            values, col, n_pre=PRESTIM_BASELINE_FRAMES,
-        )
-        if metric == "width":
-            _, widths = per_cell_response_delta_with_baseline(
-                values, col, direction, window, baseline,
-                return_width=True,
-                cap_col=cap_for_col[col],
-                frame_to_min_fn=_f2m,
-            )
-            finite = ~np.isnan(widths)
-            vals = widths[finite]
-        else:
-            deltas = per_cell_response_delta_with_baseline(
-                values, col, direction, window, baseline,
-            )
-            finite = ~np.isnan(deltas)
-            vals = deltas[finite]
+    for row in per_stim:
+        finite = ~np.isnan(row)
+        vals = row[finite]
         violin_data.append(vals)
         if responder_mask is not None:
             responder_data.append(np.asarray(responder_mask, dtype=bool)[finite])
@@ -120,57 +147,16 @@ def per_train_cell_means(state, exp_name, ch, cfg, *, metric, signal,
     channel's stimuli do not divide into at least two whole trains (e.g. the
     acid experiment, whose pulses are not organized into fixed trains).
     """
-    direction = cfg.get("response_direction", "increase")
-    window = response_window_frames(state, exp_name, ch, cfg)
-    stim_frames = cfg["stim_frames"][ch]
-    n_stims = len(stim_frames)
+    n_stims = len(cfg["stim_frames"][ch])
     n_trains = n_stims // n_per_train
     if n_stims == 0 or n_stims % n_per_train != 0 or n_trains < 2:
         return None, 0
 
-    values, _, _, frame_to_col = build_signal_matrix(
-        state, exp_name, ch, cfg, signal=signal,
+    # A missing stim leaves an all-NaN row; nanmean over the train then ignores it
+    per_stim = per_stim_cell_responses(
+        state, exp_name, ch, cfg, metric=metric, signal=signal,
     )
-    n_cells, n_cols = values.shape
-
-    valid_stim_cols = [frame_to_col[p] for p in stim_frames if p in frame_to_col]
-    if metric == "width" and valid_stim_cols:
-        if len(valid_stim_cols) >= 2:
-            uniform_cap = int(np.min(np.diff(valid_stim_cols)))
-        else:
-            uniform_cap = max(0, n_cols - 1 - valid_stim_cols[0])
-        caps = compute_stim_caps(
-            valid_stim_cols, n_cols, uniform_cap_cols=uniform_cap,
-        )
-    else:
-        caps = []
-    cap_for_col = dict(zip(valid_stim_cols, caps))
-
-    def _f2m(frames):
-        return frames_to_min(state, exp_name, ch, frames)
-
-    # Per-cell response per stim, keeping cell alignment and NaNs (a missing stim leaves an all-NaN row; nanmean over the train then ignores it)
-    per_stim = np.full((n_stims, n_cells), np.nan)
-    for i, p in enumerate(stim_frames):
-        if p not in frame_to_col:
-            continue
-        col = frame_to_col[p]
-        baseline = prestim_baseline_values(
-            values, col, n_pre=PRESTIM_BASELINE_FRAMES,
-        )
-        if metric == "width":
-            _, widths = per_cell_response_delta_with_baseline(
-                values, col, direction, window, baseline,
-                return_width=True, cap_col=cap_for_col[col],
-                frame_to_min_fn=_f2m,
-            )
-            per_stim[i] = widths
-        else:
-            per_stim[i] = per_cell_response_delta_with_baseline(
-                values, col, direction, window, baseline,
-            )
-
-    trains = per_stim.reshape(n_trains, n_per_train, n_cells)
+    trains = per_stim.reshape(n_trains, n_per_train, per_stim.shape[1])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", category=RuntimeWarning)  # all-NaN train
         cell_train_means = np.nanmean(trains, axis=1).T  # (n_cells, n_trains)

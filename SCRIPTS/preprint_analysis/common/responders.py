@@ -13,12 +13,14 @@ Each per-stim Δ dF/F0 uses a multi-frame pre-stim baseline (mean of the
 ``baseline_n_pre`` frames immediately before the stim) instead of the
 single stim-frame value. The single-frame baseline was a major source
 of the heavy null tail on the noisier datasets (PC3, C2C12); averaging a
-short pre-stim window removes it.
+short pre-stim window removes it. An experiment that sets ``time_windows``
+(C2C12) takes the baseline and response window in minutes around the
+stimulus instead (``common.baseline_window.stim_windows``), for real and
+pseudo stimuli alike.
 
-For an experiment with ``cadence_match`` set (C2C12), every stimulus, real
-or pseudo, whose baseline and response window fall in the fast-sampled
-stretch is measured on the frame pattern of the matching train-1 pulse
-(``common/cadence.py``), so a denser stretch cannot read higher.
+For an experiment with ``cadence_match`` set (C2C12), the recording is
+already thinned to train 1's frame pattern (``common/cadence.py``), so real
+and pseudo stimuli alike are measured at one cadence.
 """
 
 import sys
@@ -28,15 +30,8 @@ import numpy as np
 from common.baseline_window import (
     per_cell_response_delta_with_baseline,
     prestim_baseline_values,
+    stim_windows,
 )
-from common.cadence import (
-    acquisition_grid,
-    delta_on_columns,
-    fast_sampled,
-    matched_columns,
-    train1_template,
-)
-from common.config import CADENCE_MATCH, LEARNING_STIMS_PER_TRAIN
 from common.stim_helpers import compute_f0_baseline
 from common.time_axis import frames_to_min, response_window_frames
 
@@ -74,6 +69,12 @@ def _channel_dff(state, exp_name, ch, cfg):
     return dff_mat, frame_to_col
 
 
+def _column_minutes(state, exp_name, ch, frame_to_col):
+    """Minute of every ``dff_mat`` column (columns follow ``frame_to_col``)."""
+    frames = sorted(frame_to_col, key=frame_to_col.get)
+    return np.asarray(frames_to_min(state, exp_name, ch, frames), dtype=float)
+
+
 def _delta_at(dff_mat, stim_col, direction, window, baseline_n_pre):
     """Per-cell Δ dF/F0 at one stim column, vs. a pre-stim-window baseline."""
     baseline = prestim_baseline_values(dff_mat, stim_col, n_pre=baseline_n_pre)
@@ -82,40 +83,45 @@ def _delta_at(dff_mat, stim_col, direction, window, baseline_n_pre):
     )
 
 
-def _cadence_context(state, exp_name, ch, cfg, frame_to_col, stim_cols):
-    """``(grid, templates)`` for cadence-matched deltas, or ``None`` when the
-    experiment does not set ``cadence_match``.
+def _stim_delta(dff_mat, col_min, cfg, stim_col, direction, window, baseline_n_pre):
+    """``_delta_at`` with the windows from ``stim_windows``: physical time when
+    ``cfg["time_windows"]`` is set, else the same frame counts."""
+    base, win = stim_windows(cfg, col_min, stim_col, window, n_pre=baseline_n_pre)
+    baseline = prestim_baseline_values(dff_mat, stim_col, cols=base)
+    return per_cell_response_delta_with_baseline(
+        dff_mat, stim_col, direction, (win[0] - stim_col, win[1] - stim_col), baseline,
+    )
 
-    ``grid`` is each column's acquisition-grid index; ``templates[k]`` is the
-    frame pattern around train-1 pulse ``k``.
+
+def _pseudo_stim_mask(cfg, col_min, stim_cols, window, exclusion_pad, baseline_n_pre):
+    """Columns that may host a pseudo-stimulus.
+
+    Frame mode: more than ``max(exclusion_pad, window upper edge)`` columns
+    from every real stimulus, with the baseline and window inside the
+    recording. Time mode (``cfg["time_windows"]``): the pseudo-stimulus's span
+    from baseline start to window end overlaps no real stimulus's span, and
+    lies inside the recording.
     """
-    if not cfg.get("cadence_match"):
-        return None
-    frames = sorted(frame_to_col, key=frame_to_col.get)
-    mins = np.asarray(frames_to_min(state, exp_name, ch, frames), dtype=float)
-    grid = acquisition_grid(mins, fast_frame_s=CADENCE_MATCH["fast_frame_s"])
-    templates = [
-        train1_template(grid, mins, sc, span_min=CADENCE_MATCH["template_span_min"])
-        for sc in stim_cols[:LEARNING_STIMS_PER_TRAIN]
-    ]
-    return grid, templates
-
-
-def _delta_for(dff_mat, col, k, direction, window, baseline_n_pre, cadence):
-    """Per-cell Δ dF/F0 at ``col``, the ``k``-th stimulus of its set.
-
-    With a ``cadence`` context, a stimulus whose baseline and response window
-    are fast-sampled is measured on the frames matching train-1 pulse
-    ``k % LEARNING_STIMS_PER_TRAIN``; elsewhere it keeps its own frames.
-    """
-    if cadence is not None:
-        grid, templates = cadence
-        if fast_sampled(grid, col, window, n_pre=baseline_n_pre):
-            keep = matched_columns(grid, col, templates[k % len(templates)])
-            return delta_on_columns(
-                dff_mat, keep, col, direction, window, n_pre=baseline_n_pre,
-            )
-    return _delta_at(dff_mat, col, direction, window, baseline_n_pre)
+    n_cols = col_min.size
+    if cfg.get("time_windows"):
+        far = cfg["baseline_window_minutes"][1]
+        hi_min = cfg["response_window_minutes"][1]
+        t_real = col_min[np.asarray(stim_cols, dtype=int)]
+        clear = np.all(np.abs(col_min[:, None] - t_real[None, :]) > far + hi_min, axis=1)
+        inside = (col_min - far >= col_min[0]) & (col_min + hi_min <= col_min[-1])
+        return clear & inside
+    win_lo, win_hi = window
+    excluded = np.zeros(n_cols, dtype=bool)
+    pad = max(exclusion_pad, win_hi)
+    for sc in stim_cols:
+        lo = max(0, sc - pad)
+        hi = min(n_cols, sc + pad + 1)
+        excluded[lo:hi] = True
+    valid_mask = ~excluded
+    valid_mask[: max(0, -win_lo)] = False
+    valid_mask[max(0, n_cols - win_hi + 1):] = False
+    valid_mask[:baseline_n_pre] = False
+    return valid_mask
 
 
 def compute_responder_thresholds(
@@ -153,28 +159,18 @@ def compute_responder_thresholds(
 
         for ch in cfg["channels"]:
             window = response_window_frames(state, exp_name, ch, cfg)
-            win_lo, win_hi = window
             stim_frames = cfg["stim_frames"][ch]
             n_real = len(stim_frames)
             if n_real == 0:
                 continue
 
             dff_mat, frame_to_col = _channel_dff(state, exp_name, ch, cfg)
-            n_cols = dff_mat.shape[1]
+            col_min = _column_minutes(state, exp_name, ch, frame_to_col)
 
             stim_cols = [frame_to_col[p] for p in stim_frames if p in frame_to_col]
-            cadence = _cadence_context(state, exp_name, ch, cfg, frame_to_col, stim_cols)
-            excluded = np.zeros(n_cols, dtype=bool)
-            pad = max(exclusion_pad, win_hi)
-            for sc in stim_cols:
-                lo = max(0, sc - pad)
-                hi = min(n_cols, sc + pad + 1)
-                excluded[lo:hi] = True
-            valid_mask = ~excluded
-            valid_mask[: max(0, -win_lo)] = False
-            valid_mask[max(0, n_cols - win_hi + 1):] = False
-            valid_mask[:baseline_n_pre] = False
-            valid_cols = np.where(valid_mask)[0]
+            valid_cols = np.where(_pseudo_stim_mask(
+                cfg, col_min, stim_cols, window, exclusion_pad, baseline_n_pre,
+            ))[0]
 
             pct = 100.0 * (1.0 - alpha)
 
@@ -195,9 +191,9 @@ def compute_responder_thresholds(
             for _ in range(n_pseudo):
                 pcs = rng.choice(valid_cols, size=n_real, replace=replace)
                 per_stim = np.vstack([
-                    _delta_for(dff_mat, int(pc), k, direction, window,
-                               baseline_n_pre, cadence)
-                    for k, pc in enumerate(pcs)
+                    _stim_delta(dff_mat, col_min, cfg, int(pc), direction, window,
+                              baseline_n_pre)
+                    for pc in pcs
                 ])
                 ch_null.append(_aggregate(per_stim, stat))
 
@@ -209,12 +205,19 @@ def compute_responder_thresholds(
 
             threshold = float(np.nanpercentile(ch_abs, pct))
             thresholds[(exp_name, ch)] = threshold
+            if cfg.get("time_windows"):
+                near, far = cfg["baseline_window_minutes"]
+                lo_min, hi_min = cfg["response_window_minutes"]
+                windows_str = (f"baseline {near:g}–{far:g} min before, "
+                               f"window {lo_min:g}–{hi_min:g} min after")
+            else:
+                windows_str = f"baseline={baseline_n_pre} frames"
             print(
                 f"  responder threshold ({exp_name} / {ch}): "
                 f"|{stat} Δ dF/F0| ≥ {threshold:.4f}  "
                 f"({pct:.2f}th pct of {stat}-of-{n_real} pseudo-stim null, "
-                f"N_real={n_real}, α={alpha:g}, baseline={baseline_n_pre} frames"
-                f"{', cadence-matched' if cadence else ''})"
+                f"N_real={n_real}, α={alpha:g}, {windows_str}, "
+                f"{len(valid_cols)} pseudo-stim columns)"
             )
 
     return thresholds
@@ -253,13 +256,13 @@ def compute_responder_masks(
             window = response_window_frames(state, exp_name, ch, cfg)
             stim_frames = cfg["stim_frames"][ch]
             dff_mat, frame_to_col = _channel_dff(state, exp_name, ch, cfg)
+            col_min = _column_minutes(state, exp_name, ch, frame_to_col)
             n_cells = dff_mat.shape[0]
 
             stim_cols = [frame_to_col[p] for p in stim_frames if p in frame_to_col]
-            cadence = _cadence_context(state, exp_name, ch, cfg, frame_to_col, stim_cols)
             per_stim = [
-                _delta_for(dff_mat, sc, i, direction, window, baseline_n_pre, cadence)
-                for i, sc in enumerate(stim_cols)
+                _stim_delta(dff_mat, col_min, cfg, sc, direction, window, baseline_n_pre)
+                for sc in stim_cols
             ]
             if not per_stim:
                 masks[(exp_name, ch)] = np.zeros(n_cells, dtype=bool)

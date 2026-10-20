@@ -26,6 +26,7 @@ from common.bg_fit import (
     eval_background_image,
     fit_background_from_image,
 )
+from common.cadence import thin_to_train1_cadence
 from common.config import BG_FIT, CACHE_DIR, RECOMPUTE_BG
 from common.io_paths import channel_dir, load_segmentation, sorted_image_files
 from common.stim_resolve import resolve_all_stim_frames
@@ -525,13 +526,16 @@ def apply_cell_mask_filter(experiments, state):
             )
 
 
-def prepare_state(experiments, *, recompute_bg=False, check_direction=True):
+def prepare_state(experiments, *, recompute_bg=False, check_direction=True,
+                  thin_cadence=True):
     """Run the prep steps and return the populated state dict.
 
     Resolves stimulus frames, loads (or computes) the background correction,
     applies the cell filter, builds the frame-to-minutes lookups, clips to the
-    analysis window, and masks + fills dead frames for experiments that set
-    ``filter_dead_frames``.
+    analysis window, masks + fills dead frames for experiments that set
+    ``filter_dead_frames``, and, when ``thin_cadence`` is True (default),
+    thins experiments that set ``cadence_match`` to train 1's frame pattern
+    (``common/cadence.py``).
 
     When ``check_direction`` is True (default), runs an empirical
     response-direction sanity check after dead-frame fill and logs a warning
@@ -545,6 +549,8 @@ def prepare_state(experiments, *, recompute_bg=False, check_direction=True):
     clip_experiments_to_time_window(experiments, state)
     mask_dead_frames(experiments, state)
     fill_dead_frames(experiments, state)
+    if thin_cadence:
+        thin_to_train1_cadence(experiments, state)
     if check_direction:
         from common.direction_check import confirm_response_direction
         state["direction_check"] = confirm_response_direction(experiments, state)

@@ -2,7 +2,8 @@
 """Learning-score analysis (no plotting) → analysis_cache/<exp>/learning_scores.pkl.
 
 Computes the figure-ready intermediates the learning-score figures display, for
-DMSO (``response_direction == "increase"``) experiments only:
+DMSO (``response_direction == "increase"``) experiments only, on each cell's
+dF/F0 trace (the signal every other per-pulse analysis uses):
 
   * per metric {height, width}: a habituation + sensitization blob holding the
     summed per-cell scores, the permutation null matrices (n_perm × n_cells),
@@ -22,11 +23,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common.baseline_window import (
     per_cell_response_delta_with_baseline,
     prestim_baseline_values,
+    stim_windows,
 )
 from common.cli import parse_args
 from common.config import (
     LEARNING_STIMS_PER_TRAIN,
-    PRESTIM_BASELINE_FRAMES,
     cell_line_label,
 )
 from common.io_paths import save_analysis_cache
@@ -36,47 +37,44 @@ from common.permutation_null import (
 )
 from common.pipeline import prepare_state
 from common.stats import bh_fdr, population_permutation_pvalue
-from common.stim_helpers import compute_stim_caps, score_running_extremum
-from common.time_axis import frames_to_min, response_window_frames
-
-sys.path.insert(0, "SCRIPTS/core_pipeline")
-from io_utils import lum_dict_to_df
+from common.stim_helpers import (
+    build_signal_matrix,
+    column_minutes,
+    compute_stim_caps,
+    score_running_extremum,
+)
+from common.time_axis import response_window_frames
 
 
 def _build_learning_inputs(state, exp_name, ch, cfg, *, metric):
-    """Per-channel inputs needed by every learning-score function."""
+    """Per-channel inputs needed by every learning-score function, on dF/F0."""
     direction = cfg.get("response_direction", "increase")
     window = response_window_frames(state, exp_name, ch, cfg)
     stim_frames = cfg["stim_frames"][ch]
-    df_indexed = lum_dict_to_df(
-        state["corrected_lum"][exp_name][ch]
-    ).set_index("CellID")
-    frame_cols = sorted(
-        [c for c in df_indexed.columns if str(c).startswith("f")],
-        key=lambda c: int(str(c).lstrip("f")),
+    mat, df_indexed, frame_cols, frame_to_col = build_signal_matrix(
+        state, exp_name, ch, cfg, signal="dff",
     )
     if not frame_cols:
         return None
-    frame_nums = [int(str(c).lstrip("f")) for c in frame_cols]
-    mat = df_indexed[frame_cols].values
     n_cells, n_cols = mat.shape
-    frame_to_col = {f: i for i, f in enumerate(frame_nums)}
     valid_stim_cols = [frame_to_col[p] for p in stim_frames if p in frame_to_col]
     if not valid_stim_cols:
         return None
     caps = compute_stim_caps(valid_stim_cols, n_cols)
+    col_min = column_minutes(state, exp_name, ch, frame_cols)
 
-    def f2m(frames):
-        return frames_to_min(state, exp_name, ch, frames)
+    def f2m(cols):
+        return col_min[np.asarray(cols, dtype=int)]
 
+    # (baseline, response window) column ranges of every stimulus
+    windows = [stim_windows(cfg, col_min, sc, window) for sc in valid_stim_cols]
     per_stim_height = np.full((len(valid_stim_cols), n_cells), np.nan)
     per_stim_width = np.full((len(valid_stim_cols), n_cells), np.nan)
     for i, (sc, cap) in enumerate(zip(valid_stim_cols, caps)):
-        baseline = prestim_baseline_values(
-            mat, sc, n_pre=PRESTIM_BASELINE_FRAMES,
-        )
+        base, win = windows[i]
+        baseline = prestim_baseline_values(mat, sc, cols=base)
         d, w = per_cell_response_delta_with_baseline(
-            mat, sc, direction, window, baseline,
+            mat, sc, direction, (win[0] - sc, win[1] - sc), baseline,
             return_width=True, cap_col=cap, frame_to_min_fn=f2m,
         )
         per_stim_height[i] = d
@@ -90,7 +88,7 @@ def _build_learning_inputs(state, exp_name, ch, cfg, *, metric):
         "per_stim": per_stim,
         "n_cells": n_cells,
         "direction": direction,
-        "window": window,
+        "windows": windows,
         "cell_ids": list(df_indexed.index),
         "exp_name": exp_name,
         "ch": ch,
@@ -98,13 +96,14 @@ def _build_learning_inputs(state, exp_name, ch, cfg, *, metric):
 
 
 def _anticipation_train_spec(t, stim_cols, mat, all_minutes, direction,
-                             window, n_trains):
+                             windows, n_trains):
     """Resolve train ``t``'s rest region and anticipation column.
 
     Returns ``(ref_lo, ref_hi, anticip_col)`` or ``None`` when the train is
     not scoreable. ``[ref_lo, ref_hi)`` is the post-train rest region;
     ``anticip_col`` is the single-frame anticipation time (10 min after the
-    train's last response peak).
+    train's last response peak). ``windows`` holds every stimulus's
+    ``(baseline, response window)`` column ranges (``stim_windows``).
 
     The rest region runs from the end of train ``t``'s last response to the
     start of train ``t+1``'s first stim. The last train of the experiment
@@ -114,16 +113,13 @@ def _anticipation_train_spec(t, stim_cols, mat, all_minutes, direction,
     if t >= n_trains - 1:
         return None
     n_cols = mat.shape[1]
-    win_lo_off, win_hi_off = window
-    train = stim_cols[
-        t * LEARNING_STIMS_PER_TRAIN:(t + 1) * LEARNING_STIMS_PER_TRAIN
-    ]
-    last_sc = train[-1]
+    last_i = (t + 1) * LEARNING_STIMS_PER_TRAIN - 1
+    win_lo, win_hi = windows[last_i][1]
     next_first_sc = stim_cols[(t + 1) * LEARNING_STIMS_PER_TRAIN]
 
     # Last response peak of the train: median peak column across cells
-    pk_lo = max(0, last_sc + win_lo_off)
-    pk_hi = min(n_cols, last_sc + win_hi_off)
+    pk_lo = max(0, win_lo)
+    pk_hi = min(n_cols, win_hi)
     if pk_lo >= pk_hi:
         return None
     seg = mat[:, pk_lo:pk_hi]
@@ -134,7 +130,7 @@ def _anticipation_train_spec(t, stim_cols, mat, all_minutes, direction,
     peak_col = int(np.round(np.nanmedian(pk_lo + peak_offsets)))
 
     # Rest region: end of last response → start of next train's first stim
-    end_resp_col = min(last_sc + win_hi_off, n_cols - 1)
+    end_resp_col = min(win_hi, n_cols - 1)
     ref_lo = end_resp_col
     ref_hi = int(next_first_sc)
     # Need at least 2 frames so the shuffled pick can be different from the real anticipation frame.
@@ -241,7 +237,7 @@ def _compute_anticipation_blob(state, exp_name, cfg, *, n_perm=10000):
         used_channels.append(ch)
         mat = inputs["mat"]
         stim_cols = inputs["stim_cols"]
-        window = inputs["window"]
+        windows = inputs["windows"]
         n_cells, n_cols = mat.shape
         n_trains = len(stim_cols) // LEARNING_STIMS_PER_TRAIN
         all_minutes = inputs["frame_to_min_fn"](np.arange(n_cols))
@@ -249,7 +245,7 @@ def _compute_anticipation_blob(state, exp_name, cfg, *, n_perm=10000):
         for train_idx in train_idxs:
             t = train_idx - 1
             spec = _anticipation_train_spec(
-                t, stim_cols, mat, all_minutes, direction, window, n_trains,
+                t, stim_cols, mat, all_minutes, direction, windows, n_trains,
             )
             if spec is None:
                 print(
