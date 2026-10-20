@@ -198,19 +198,27 @@ def _facts_violin(payload, fill, spec):
     per_stim = [len(v) for v in vd]
     n_cells = per_stim[0] if per_stim else 0
     same = len(set(per_stim)) == 1
+    responders_only = fill.get("subset_suffix") == "_responders"
+    pooled = (f"{fill['n_total_responders']} responders (of "
+              f"{fill['n_total_cells']} cells)" if responders_only
+              else f"{fill['n_total_cells']} cells")
     facts = [
         f"Per-stimulus distribution of {fill['metric']} "
-        f"({fill['y_label'].strip()}); {fill['n_total_cells']} cells pooled "
+        f"({fill['y_label'].strip()}); {pooled} pooled "
         f"across {fill['n_channels']} channels.",
         f"Metric: {fill['title_core']}.",
         f"{n_stim} stimuli, onsets (min): {onsets}.",
         (f"{n_cells} cells per stimulus."
          if same else f"cells per stimulus: {per_stim}."),
     ]
-    facts.append(
-        "Grey points = individual cells (responders are NOT highlighted in "
-        f"this panel; {fill['n_total_responders']} of "
-        f"{fill['n_total_cells']} cells are responders).")
+    if responders_only:
+        facts.append("Grey points = individual responder cells; "
+                     "non-responders are excluded.")
+    else:
+        facts.append(
+            "Grey points = individual cells (responders are NOT highlighted in "
+            f"this panel; {fill['n_total_responders']} of "
+            f"{fill['n_total_cells']} cells are responders).")
     facts.append(
         "Half-violin = kernel density; notched box = median + IQR; "
         "horizontal marker = mean.")
@@ -374,8 +382,8 @@ OVERVIEWS = {
         "panel A (schematic) is not generated here."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
-        "row; the single-cell response violins and the all-cells mean "
-        "height per train (wells as replicates) on the bottom."),
+        "row; the responders-only single-cell response violins and the "
+        "all-cells mean height per train (wells as replicates) on the bottom."),
     "dmso_responder_overview": (
         "Cross-experiment DMSO responder overview: one cell line per row — "
         "the pooled responder-mean trace (left) beside its mean response to "

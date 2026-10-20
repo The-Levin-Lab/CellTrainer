@@ -122,6 +122,11 @@ averages the three per-train r; the rest periods are left out. The per-channel
 Mantel tests and the across-channel t-test then run on that train-averaged r
 (preprint v2 Figure 6A). PC-3 and NRK still correlate the full time series.
 
+`analyze_response_violins.py` pools the per-pulse response heights of every
+DMSO experiment twice, all cells (`pooled_response_violin_height_dff`) and
+responders only (`pooled_response_violin_height_dff_responders`). Preprint v2
+Figure 6C is the responders-only violin.
+
 `analyze_train_dynamics.py` summarises the per-pulse responses with the wells
 as replicates, for all cells and for responders only: per-well train means of
 height, width and their net trend scores (new maxima − new minima), height per
@@ -147,7 +152,8 @@ defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
   to be regenerated before plotting. Version 3 (cadence-matched C2C12 responder
   calls) does the same for version-2 caches. Version 5 (caches trimmed to the
   figures: no UMAP, Spearman, width violin, violin train statistics or
-  all-cells average peak) does the same for earlier caches.
+  all-cells average peak) does the same for earlier caches. Version 6
+  (responders-only response violin) does the same for version-5 caches.
 - Random draws (the responder pseudo-stimulus null, permutation nulls) are
   seeded per experiment, so an analysis gives the same numbers whether
   experiments run in one process (`load_supplement.py`) or one per process

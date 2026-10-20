@@ -1,6 +1,7 @@
 """Render functions for the response-violin figure (reads analysis_cache/<exp>/response_violins.pkl).
 
-One standalone single-axis figure, ``pooled_response_violin_height_dff``: an
+Two standalone single-axis figures, ``pooled_response_violin_height_dff``
+(all cells) and ``pooled_response_violin_height_dff_responders``: an
 asymmetric half-violin + notched boxplot + jittered (grey) scatter + mean
 markers of the per-stimulus response height.
 
@@ -221,17 +222,20 @@ def render_train_means(ax, payload, spec, *, fill):
 
 
 def iter_figures(blob, exp_name):
-    """Yield ``(spec_key, payload, fill)`` for the response-height violin."""
+    """Yield ``(spec_key, payload, fill)`` for the response-height violin, all
+    cells and responders only."""
     bundle = blob["data"]
-    fill = {
-        "exp_name": exp_name,
-        "metric": "height",
-        "y_label": bundle["y_label"],
-        "title_core": bundle["title_core"],
-        "n_total_cells": bundle["n_total_cells"],
-        "n_channels": bundle["n_channels"],
-        "n_total_responders": bundle["n_total_responders"],
-    }
-    payload = {"violin_data": bundle["violin_data"],
-               "x_labels": bundle["x_labels"]}
-    yield ("response_violin", payload, fill)
+    for suffix, key in (("", ""), ("_responders", "_responders")):
+        fill = {
+            "exp_name": exp_name,
+            "metric": "height",
+            "subset_suffix": suffix,
+            "y_label": bundle["y_label"],
+            "title_core": bundle[f"title_core{key}"],
+            "n_total_cells": bundle["n_total_cells"],
+            "n_channels": bundle["n_channels"],
+            "n_total_responders": bundle["n_total_responders"],
+        }
+        payload = {"violin_data": bundle[f"violin_data{key}"],
+                   "x_labels": bundle["x_labels"]}
+        yield ("response_violin", payload, fill)

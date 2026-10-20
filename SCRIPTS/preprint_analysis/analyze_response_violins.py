@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Per-stimulus response-violin analysis (no plotting) → analysis_cache/<exp>/response_violins.pkl.
 
-Computes the figure-ready intermediates the response-height violin displays,
-for each DMSO experiment (signal "dff"). ``per_stim_cell_responses`` also
+Computes the figure-ready intermediates the response-height violins display,
+for each DMSO experiment (signal "dff"), once for all cells and once for
+responders only. ``per_stim_cell_responses`` also
 measures response width, which ``analyze_train_dynamics.py`` uses.
 """
 
@@ -96,19 +97,28 @@ def per_stim_cell_responses(state, exp_name, ch, cfg, *, metric, signal="lum"):
     return per_stim
 
 
-def _per_channel_stim_response_arrays(state, exp_name, ch, cfg, *, signal):
-    """Return ``(violin_data, base_min, n_cells)`` for one (exp, channel).
+def _per_channel_stim_response_arrays(state, exp_name, ch, cfg, *, signal, mask):
+    """Return ``(violin_data, violin_data_responders, base_min, n_cells)`` for
+    one (exp, channel).
 
     ``violin_data`` holds, per stimulus, the NaN-dropped per-cell response
-    heights; ``base_min`` the stimulus onsets in minutes.
+    heights; ``violin_data_responders`` the same for the cells in the
+    responder ``mask`` (``None`` = no responders); ``base_min`` the stimulus
+    onsets in minutes.
     """
     stim_frames = cfg["stim_frames"][ch]
     per_stim = per_stim_cell_responses(
         state, exp_name, ch, cfg, metric="height", signal=signal,
     )
+    n_cells = per_stim.shape[1]
+    mask = np.zeros(n_cells, bool) if mask is None else np.asarray(mask, bool)
+    if mask.size != n_cells:
+        raise RuntimeError(f"{exp_name} / {ch}: responder mask has "
+                           f"{mask.size} cells, signal has {n_cells}")
     violin_data = [row[~np.isnan(row)] for row in per_stim]
+    violin_data_responders = [row[~np.isnan(row)] for row in per_stim[:, mask]]
     base_min = list(frames_to_min(state, exp_name, ch, stim_frames)) if stim_frames else []
-    return violin_data, base_min, per_stim.shape[1]
+    return violin_data, violin_data_responders, base_min, n_cells
 
 
 # =============================================================================
@@ -141,24 +151,31 @@ def _height_bundle(state, exp_name, cfg, *, signal, responder_masks):
         return None
     n_stims = stim_counts[0]
     pooled = [[] for _ in range(n_stims)]
+    pooled_resp = [[] for _ in range(n_stims)]
     ref_base_min = None
     total_cells = 0
     total_responders = 0
     for ch in channels:
-        vd, base_min, n_cells = _per_channel_stim_response_arrays(
-            state, exp_name, ch, cfg, signal=signal,
+        ch_mask = responder_masks.get((exp_name, ch))
+        vd, vd_resp, base_min, n_cells = _per_channel_stim_response_arrays(
+            state, exp_name, ch, cfg, signal=signal, mask=ch_mask,
         )
         if ref_base_min is None:
             ref_base_min = base_min
         total_cells += n_cells
-        ch_mask = responder_masks.get((exp_name, ch))
         if ch_mask is not None:
             total_responders += int(np.asarray(ch_mask, dtype=bool).sum())
         for i, arr in enumerate(vd):
             if arr.size:
                 pooled[i].append(arr)
+        for i, arr in enumerate(vd_resp):
+            if arr.size:
+                pooled_resp[i].append(arr)
     violin_data = [
         np.concatenate(p) if p else np.array([]) for p in pooled
+    ]
+    violin_data_responders = [
+        np.concatenate(p) if p else np.array([]) for p in pooled_resp
     ]
     x_labels = [f"{bm:.1f}" for bm in (ref_base_min or [])]
     n_complete = sum(len(v) > 0 for v in violin_data)
@@ -172,6 +189,10 @@ def _height_bundle(state, exp_name, cfg, *, signal, responder_masks):
         f"{extremum_label} over {window_str} − baseline; "
         f"{total_cells} cells, {len(channels)} channels"
     )
+    title_core_responders = (
+        f"{extremum_label} over {window_str} − baseline; responders-only, "
+        f"{total_responders} of {total_cells} cells, {len(channels)} channels"
+    )
 
     return {
         "violin_data": violin_data,
@@ -181,6 +202,8 @@ def _height_bundle(state, exp_name, cfg, *, signal, responder_masks):
         "n_total_responders": int(total_responders),
         "y_label": y_label,
         "title_core": title_core,
+        "violin_data_responders": violin_data_responders,
+        "title_core_responders": title_core_responders,
     }
 
 

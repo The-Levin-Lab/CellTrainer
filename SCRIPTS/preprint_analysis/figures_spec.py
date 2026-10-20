@@ -105,7 +105,7 @@ _add("corr_vs_dist_combined_pearson", FigureSpec(
 # Response violins  (plots/response_violins.py) — DMSO experiments
 # =============================================================================
 _add("response_violin", FigureSpec(
-    id="pooled_response_violin_{metric}_dff", analysis="response_violins",
+    id="pooled_response_violin_{metric}_dff{subset_suffix}", analysis="response_violins",
     scope="experiment", render=_violins.render_violin,
     title="{exp_name} — pooled per-stimulus {metric} ({title_core})",
     xlabel="Stimulus onset (min)", ylabel="{y_label}",
