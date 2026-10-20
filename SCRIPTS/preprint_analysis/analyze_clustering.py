@@ -1,23 +1,20 @@
 #!/usr/bin/env python3
 """Clustering analysis (no plotting) → analysis_cache/<exp>/clustering.pkl.
 
-Computes the figure-ready intermediates the clustering figures display: a
-pooled-across-channels PCA + UMAP embedding (no clustering / no coloring).
+Computes the figure-ready intermediates the PCA figure displays: a
+pooled-across-channels PCA (no clustering / no coloring).
 
 Per experiment, traces are z-scored per cell, then PCA (same ``n_components``
-logic as the source script) and UMAP (``random_state=0``, same
-``n_neighbors``/``min_dist``) are fit. The 2-D UMAP embedding is cached so the
-figures are frozen against the installed umap version.
+logic as the source script) is fit.
 
 The matplotlib rendering lives in ``plots/clustering.py``; this script writes
-only numbers. The PCA/UMAP math is verbatim from the original ``clustering.py``.
+only numbers. The PCA math is verbatim from the original ``clustering.py``.
 """
 
 import os
 import sys
 
 import numpy as np
-import umap
 from sklearn.decomposition import PCA
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,8 +28,8 @@ from io_utils import lum_dict_to_df
 
 
 def _compute_clustering_embeddings(state, exp_name, ch, random_state=0,
-                                   n_pca_max=20, n_neighbors=15):
-    """Z-score per cell, run PCA + UMAP. Returns None if too few cells.
+                                   n_pca_max=20):
+    """Z-score per cell, run PCA. Returns None if too few cells.
 
     Verbatim port of the source ``clustering.py`` math (minus the matplotlib).
     """
@@ -106,19 +103,9 @@ def _compute_clustering_embeddings(state, exp_name, ch, random_state=0,
     pcs = pca.fit_transform(X_z)
     evr = pca.explained_variance_ratio_
 
-    nn = int(min(n_neighbors, max(2, n_cells - 1)))
-    reducer = umap.UMAP(
-        n_components=2,
-        n_neighbors=nn,
-        min_dist=0.1,
-        random_state=random_state,
-    )
-    embedding = reducer.fit_transform(pcs)
-
     return {
         "pcs": np.asarray(pcs, dtype=float),
         "evr": np.asarray(evr, dtype=float),
-        "embedding": np.asarray(embedding, dtype=float),
         "n_pca": int(n_pca),
         "n_cells": int(n_cells),
         "ref_ch": ref_ch,
@@ -128,7 +115,7 @@ def _compute_clustering_embeddings(state, exp_name, ch, random_state=0,
 
 
 def analyze(experiments, state, *, random_state=0):
-    """Compute + cache one pooled PCA/UMAP bundle per experiment."""
+    """Compute + cache one pooled PCA bundle per experiment."""
     for exp_name, cfg in experiments.items():
         channels = cfg["channels"]
         if not channels:

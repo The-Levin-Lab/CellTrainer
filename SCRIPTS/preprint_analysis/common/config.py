@@ -127,6 +127,12 @@ CADENCE_MATCH = {
 #   pulse onset to one nominal pulse spacing ('stim_minutes') after its last,
 #   every frame in between. Without it, the correlation runs over the full
 #   dF/F0 time series.
+#
+# exploratory_figures (optional):
+#   True also renders the standalone figures no mosaic uses: the responder /
+#   non-responder dF/F0 trace stacks and the pooled dF/F0 traces (and has
+#   analyze_dff.py cache the pooled all-cells matrix they need). Without it,
+#   make_figures.py renders only the mosaic panels.
 EXPERIMENTS = {
     "c2c12_dmso_09APR26": {
         "dir": "EXPERIMENTS/other/c2c12_dmso_pulses_perfusion_09APR26",
@@ -241,6 +247,7 @@ EXPERIMENTS = {
         # this is dropped from corrected_lum/bg_trace/stim_frames before any
         # plot runs (see clip_experiments_to_time_window).
         "time_window_minutes": 30.0,
+        "exploratory_figures": True,
         # Closed-loop controller logs, one folder per controller run. Each
         # monitoring.log holds both channels of its run (the log-channel number
         # below selects one); analyze_nrk_hardware_log also reads the sibling

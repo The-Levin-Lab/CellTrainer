@@ -3,9 +3,12 @@
 
 Computes the figure-ready intermediates the dF/F0 figures display:
   * per (experiment, channel): corrected-fluorescence matrix, dF/F0 matrix,
-    time axis, F0 note, stim spans, responder mask, real-setpoint marker
-  * per experiment: pooled-across-channels dF/F0 (all cells; responders only,
-    with mean ± SEM)
+    time axis, F0 note, stim spans
+  * per experiment: the pooled-across-channels responder dF/F0 mean ± SEM and
+    each channel's cell count
+
+Experiments that set ``exploratory_figures`` also get each channel's responder
+mask and the pooled all-cells dF/F0 matrix + mean.
 
 The matplotlib rendering lives in ``plots/dff.py``; this script writes only
 numbers. dF/F0 math is the verbatim ``(mat - F0) / F0_safe`` with F0 from
@@ -20,7 +23,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze_responders import get_responder_masks
 from common.cli import parse_args
-from common.config import cell_line_label
+from common.config import EXPERIMENTS, cell_line_label
 from common.io_paths import save_analysis_cache
 from common.pipeline import prepare_state
 from common.stim_helpers import (
@@ -56,7 +59,6 @@ def _channel_dff(state, exp_name, ch, cfg):
     dff_mat = (mat - F0) / F0_safe
 
     spans, stim_label = stim_spans_min(state, exp_name, ch, cfg)
-    rsp = state["real_setpoint_min"][exp_name].get(ch)
     f0_note = (
         f"F₀ = mean of baseline (frames 0–{first_stim - 1})"
         if first_stim > 1
@@ -66,19 +68,17 @@ def _channel_dff(state, exp_name, ch, cfg):
         "frame_min": np.asarray(frame_min, dtype=float),
         "raw_mat": np.asarray(mat, dtype=float),
         "dff_mat": np.asarray(dff_mat, dtype=float),
-        "cell_ids": list(df.index),
-        "first_stim": int(first_stim),
         "f0_note": f0_note,
         "spans": spans,
         "stim_label": stim_label,
-        "real_setpoint_min": (None if rsp is None else float(rsp)),
         "n_stims": int(len(cfg["stim_frames"][ch])),
         "n_all": int(mat.shape[0]),
     }
 
 
-def _pooled(state, exp_name, cfg, responder_masks):
-    """Pool dF/F0 across channels: all cells (mean) + responders (mean ± SEM)."""
+def _pooled(state, exp_name, cfg, responder_masks, *, all_cells):
+    """Pool dF/F0 across channels: responders (mean ± SEM), plus all cells
+    (matrix + mean) when ``all_cells``."""
     channels = cfg["channels"]
     per_ch = {}
     for ch in channels:
@@ -107,11 +107,8 @@ def _pooled(state, exp_name, cfg, responder_masks):
         if mask is not None and np.asarray(mask, dtype=bool).any():
             resp_rows.append(dff_mat[np.asarray(mask, dtype=bool)])
 
-    pooled_all = np.vstack(all_rows)
     out = {
         "frame_min": np.asarray(frame_min, dtype=float),
-        "pooled_dff_all": pooled_all,
-        "mean_all": np.nanmean(pooled_all, axis=0),
         "per_channel_counts": counts,
         "stim_aligned": bool(
             stim_timing_aligned_across_channels(cfg, state, exp_name)
@@ -119,17 +116,19 @@ def _pooled(state, exp_name, cfg, responder_masks):
         "spans": stim_spans_min(state, exp_name, ref_ch, cfg)[0],
         "stim_label": stim_spans_min(state, exp_name, ref_ch, cfg)[1],
     }
+    if all_cells:
+        pooled_all = np.vstack(all_rows)
+        out["pooled_dff_all"] = pooled_all
+        out["mean_all"] = np.nanmean(pooled_all, axis=0)
     if resp_rows:
         pooled_resp = np.vstack(resp_rows)
         n_per_col = np.sum(~np.isnan(pooled_resp), axis=0).astype(float)
-        out["pooled_dff_responders"] = pooled_resp
         out["mean_responders"] = np.nanmean(pooled_resp, axis=0)
         out["sem_responders"] = (
             np.nanstd(pooled_resp, axis=0) / np.sqrt(np.maximum(n_per_col, 1))
         )
         out["n_total_responders"] = int(pooled_resp.shape[0])
     else:
-        out["pooled_dff_responders"] = None
         out["mean_responders"] = None
         out["sem_responders"] = None
         out["n_total_responders"] = 0
@@ -139,18 +138,21 @@ def _pooled(state, exp_name, cfg, responder_masks):
 def analyze(experiments, state):
     responder_masks = get_responder_masks(experiments, state)
     for exp_name, cfg in experiments.items():
+        exploratory = bool(EXPERIMENTS.get(exp_name, {}).get("exploratory_figures"))
         per_channel = {}
         for ch in cfg["channels"]:
             d = _channel_dff(state, exp_name, ch, cfg)
-            mask = responder_masks.get((exp_name, ch))
-            d["mask"] = (
-                np.zeros(d["n_all"], dtype=bool)
-                if mask is None
-                else np.asarray(mask, dtype=bool)
-            )
+            if exploratory:
+                mask = responder_masks.get((exp_name, ch))
+                d["mask"] = (
+                    np.zeros(d["n_all"], dtype=bool)
+                    if mask is None
+                    else np.asarray(mask, dtype=bool)
+                )
             per_channel[ch] = d
         data = {"per_channel": per_channel,
-                "pooled": _pooled(state, exp_name, cfg, responder_masks)}
+                "pooled": _pooled(state, exp_name, cfg, responder_masks,
+                                  all_cells=exploratory)}
         meta = {"cell_line": cell_line_label(exp_name), "exp_name": exp_name}
         save_analysis_cache(data, exp_name, "dff", meta=meta)
         print(f"  cached dff.pkl for {exp_name} ({len(per_channel)} channels)")

@@ -82,7 +82,7 @@ def _facts_dff_trace(payload, fill, spec):
 
 
 def _facts_dff_pooled(payload, fill, spec):
-    n_all = int(payload["pooled_dff_all"].shape[0])
+    n_all = sum(n for _, n in payload["per_channel_counts"])
     n_ch = len(payload["per_channel_counts"])
     facts = [
         f"Pooled mean dF/F₀ of {fill['n_total']} responder cells "
@@ -193,7 +193,6 @@ def _facts_corr_combined(payload, fill, spec):
 
 def _facts_violin(payload, fill, spec):
     vd = payload["violin_data"]
-    highlight = bool(payload.get("highlight_responders"))
     n_stim = len(vd)
     onsets = ", ".join(str(x) for x in payload["x_labels"])
     per_stim = [len(v) for v in vd]
@@ -208,16 +207,10 @@ def _facts_violin(payload, fill, spec):
         (f"{n_cells} cells per stimulus."
          if same else f"cells per stimulus: {per_stim}."),
     ]
-    if highlight:
-        facts.append(
-            f"{fill['n_total_responders']} of {fill['n_total_cells']} cells "
-            "are responders (highlighted points); grey points = all other "
-            "cells.")
-    else:
-        facts.append(
-            "Grey points = individual cells (responders are NOT highlighted in "
-            f"this panel; {fill['n_total_responders']} of "
-            f"{fill['n_total_cells']} cells are responders).")
+    facts.append(
+        "Grey points = individual cells (responders are NOT highlighted in "
+        f"this panel; {fill['n_total_responders']} of "
+        f"{fill['n_total_cells']} cells are responders).")
     facts.append(
         "Half-violin = kernel density; notched box = median + IQR; "
         "horizontal marker = mean.")
@@ -229,23 +222,6 @@ def _bracket_lead(p):
     if p is not None and np.isfinite(p) and p < 0.05:
         return "Bracket = "
     return "No bracket (not significant); "
-
-
-def _facts_train_means(payload, fill, spec):
-    ctm = np.asarray(payload["chan_train_means"], dtype=float)
-    n_ch, n_tr = ctm.shape
-    per_train = np.nanmean(ctm, axis=0)
-    train_p = payload["train_p"]
-    means_str = ", ".join(
-        f"train {i + 1} = {v:.3f}" for i, v in enumerate(per_train))
-    facts = [
-        f"Mean {fill['metric']} response per stimulus train; one line per "
-        f"biological replicate (channel), {n_ch} replicates × {n_tr} trains.",
-        f"Train means (averaged over replicates): {means_str}.",
-        f"{_bracket_lead(train_p)}first→last train change, replicate-level "
-        f"one-sample t-test: p = {train_p:.3g} ({sig_stars(train_p)}).",
-    ]
-    return "Per-replicate train means", facts
 
 
 def _facts_avg_peak_stim8(payload, fill, spec):
@@ -374,7 +350,6 @@ FACTS_BY_SPEC = {
     "corr_vs_dist_channel_pearson": _facts_corr_channel,
     "corr_vs_dist_combined_pearson": _facts_corr_combined,
     "response_violin": _facts_violin,
-    "response_violin_train_means": _facts_train_means,
     "average_peak_responders_stim8": _facts_avg_peak_stim8,
     "nrk_hardware_log": _facts_nrk_hw_log,
     "train_dyn_height": _facts_train_dyn_means,

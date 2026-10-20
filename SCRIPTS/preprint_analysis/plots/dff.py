@@ -1,10 +1,11 @@
 """Render functions for the dF/F0 figures (reads analysis_cache/<exp>/dff.pkl).
 
 The old 2-row ``<ch>_dff`` (corrected + dF/F0, shared x) is decomposed into two
-standalone single-axis figures — ``{ch}_dff_raw`` and ``{ch}_dff_norm`` — each
-in three cell subsets (all / responders / non-responders). Pooled figures are
-unchanged single-axis plots. Label/title/legend text lives centrally in
-``figures_spec.py``; these functions pull it from the passed ``spec``.
+standalone single-axis figures — ``{ch}_dff_raw`` and ``{ch}_dff_norm`` — over
+all cells. Experiments that set ``exploratory_figures`` also get the responder /
+non-responder subsets of both and the pooled-traces figure. Label/title/legend
+text lives centrally in ``figures_spec.py``; these functions pull it from the
+passed ``spec``.
 """
 import numpy as np
 
@@ -12,6 +13,7 @@ from plots._base import (
     PLOT_PARAMS,
     clean_axes,
     draw_stim_spans,
+    exploratory,
     legend_text,
     title_of,
     xlabel_of,
@@ -20,7 +22,8 @@ from plots._base import (
 
 NAME = "dff"
 
-# (filename suffix, subset key) for the three cell subsets of each trace figure
+# (filename suffix, subset key) for the cell subsets of each trace figure; the
+# last two are exploratory only
 SUBSETS = [("", None), ("_responders", "responders"),
            ("_non_responders", "non_responders")]
 
@@ -100,12 +103,14 @@ def iter_figures(blob, exp_name):
     """Yield ``(spec_key, payload, fill)`` for every dff figure of one exp."""
     data = blob["data"]
     cell_line = blob["meta"]["cell_line"]
+    extra = exploratory(exp_name)
+    subsets = SUBSETS if extra else SUBSETS[:1]
 
     for ch, d in data["per_channel"].items():
         n_all = d["n_all"]
         common = {"frame_min": d["frame_min"], "spans": d["spans"],
                   "stim_label": d["stim_label"]}
-        for suffix, subset in SUBSETS:
+        for suffix, subset in subsets:
             if subset is None:
                 sel = slice(None)
                 cell_str = f"{n_all} cells"
@@ -128,6 +133,8 @@ def iter_figures(blob, exp_name):
             yield ("dff_mean_pooled_responders", pooled,
                    {"exp_name": exp_name, "cell_line": cell_line,
                     "n_total": pooled["n_total_responders"]})
+        if not extra:
+            return
         per_ch_str = ", ".join(f"{ch}: {n}" for ch, n in pooled["per_channel_counts"])
         yield ("dff_pooled_traces", pooled,
                {"exp_name": exp_name, "per_ch_str": per_ch_str,

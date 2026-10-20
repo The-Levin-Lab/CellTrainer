@@ -22,7 +22,12 @@ run_aggregate_plots.sh   ──▶ make_figures.py ─▶ <OUT_ROOT>/<exp>/*.png
    enforces this order. Background-correction state is cached per experiment so
    repeat runs are fast.
 2. **`run_aggregate_plots.sh`** runs `make_figures.py`, which loads each cache and renders
-   standalone PNGs plus the named mosaics. A mosaic that is a preprint figure
+   standalone PNGs plus the named mosaics. The standalone PNGs are the mosaic
+   panels (for PC-3, the same set as C2C12, minus the train-dynamics panels
+   that need ≥ 2 wells); NRK, which sets `exploratory_figures` in
+   `common/config.py`, also gets its responder / non-responder trace stacks
+   and pooled traces. The analyses likewise compute only what these figures
+   show. A mosaic that is a preprint figure
    is saved as `mosaics/Fig<N>_<name>.png` (its `preprint_fig` in
    `plots/mosaics.py`). Optionally runs `aggregate_preprint_pdf.py` (set
    `AGGREGATE_PDF=true`).
@@ -65,9 +70,7 @@ Two scripts publish and consume the per-chamber data bundle at `supplement/`
   ./run_aggregate_plots.sh
   ```
 
-  All seven mosaics build from the bundle. Only `responder_diagnostic` (its
-  frame-sharpness panel) reads the images directly; it is skipped with a
-  notice. Both scripts share an `EXPORT_VERSION` constant; the loader refuses a
+  Every analysis, and so all seven mosaics, builds from the bundle. Both scripts share an `EXPORT_VERSION` constant; the loader refuses a
   bundle it does not recognise.
 
 `supplement_README.md` is the bundle's own documentation — `export_supplement.py`
@@ -93,7 +96,7 @@ the next one's) and is kept only if a frame sits at the same acquisition-grid
 offset from the matching train-1 pulse; the rests copy the frame spacing
 around train 1. Train 1 and everything before minute ~89 keep all their frames.
 145–146 of 553 frames per chamber go. Every C2C12 analysis (traces,
-correlation vs. distance, PCA/UMAP, responders, violins, average peaks,
+correlation vs. distance, PCA, responders, violins, average peaks,
 train dynamics) therefore runs at one cadence. Frame numbers
 keep their timestamps, so column indices are no longer frame numbers; convert
 columns to minutes with `stim_helpers.column_minutes`. The supplement bundle
@@ -142,7 +145,9 @@ defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
   load a mismatched pickle — bump it when a cache schema changes. Version 2
   (learning-score population p-values cached) needs caches written by version 1
   to be regenerated before plotting. Version 3 (cadence-matched C2C12 responder
-  calls) does the same for version-2 caches.
+  calls) does the same for version-2 caches. Version 5 (caches trimmed to the
+  figures: no UMAP, Spearman, width violin, violin train statistics or
+  all-cells average peak) does the same for earlier caches.
 - Random draws (the responder pseudo-stimulus null, permutation nulls) are
   seeded per experiment, so an analysis gives the same numbers whether
   experiments run in one process (`load_supplement.py`) or one per process

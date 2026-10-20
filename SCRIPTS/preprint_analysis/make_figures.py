@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common.config import EXPERIMENTS
 from common.io_paths import load_analysis_cache
 from figures_spec import FIGURES
-from plots._base import render_one
+from plots._base import make_standalone
 
 from plots import dff as plots_dff   
 from plots import clustering as plots_clustering   
@@ -21,14 +21,11 @@ from plots import average_peak as plots_avg
 from plots import correlation_distance as plots_corr   
 from plots import response_violins as plots_violins   
 from plots import nrk_hardware_log as plots_nrk_hw   
-from plots import responder_diagnostic as plots_diag   
 from plots import train_dynamics as plots_train_dyn   
 
 MODULES = [plots_dff, plots_clustering, plots_avg, plots_corr, plots_violins,
-           plots_nrk_hw, plots_diag, plots_train_dyn]
+           plots_nrk_hw, plots_train_dyn]
 MODULES_BY_NAME = {m.NAME: m for m in MODULES}
-
-CROSS_EXPERIMENT_BUILDERS = [plots_avg.build_combined]
 
 
 def parse_args():
@@ -65,7 +62,7 @@ def render_experiment(exp_name, which):
             continue
         n = 0
         for spec_key, payload, fill in mod.iter_figures(blob, exp_name):
-            render_one(FIGURES[spec_key], payload, fill)
+            make_standalone(FIGURES[spec_key], payload, fill)
             n += 1
         print(f"  [{exp_name}] {mod.NAME}: {n} figures")
 
@@ -74,10 +71,6 @@ def main():
     experiments, which_figures, mosaics = parse_args()
     for exp_name in experiments:
         render_experiment(exp_name, which_figures)
-
-    if which_figures == ["all"]:
-        for build in CROSS_EXPERIMENT_BUILDERS:
-            build(experiments)
 
     if mosaics:
         from plots import mosaics as mosaics_mod

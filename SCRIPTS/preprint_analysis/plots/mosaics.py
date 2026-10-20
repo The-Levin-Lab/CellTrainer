@@ -73,13 +73,13 @@ from style import PLOT_PARAMS, add_panel_label, apply_style
 
 from plots import (   
     average_peak, clustering, correlation_distance, dff, nrk_hardware_log,
-    response_violins, responder_diagnostic, train_dynamics,
+    response_violins, train_dynamics,
 )
 
 _MODULES_BY_NAME = {
     m.NAME: m for m in [
         dff, clustering, average_peak, correlation_distance, response_violins,
-        nrk_hardware_log, responder_diagnostic, train_dynamics,
+        nrk_hardware_log, train_dynamics,
     ]
 }
 
@@ -95,16 +95,6 @@ MOSAICS = {
         "cells": {
             "a": ("dff_raw", {"ch": "channel 1", "subset_suffix": ""}),
             "b": ("dff_norm", {"ch": "channel 1", "subset_suffix": ""}),
-        },
-    },
-    "clustering_overview": {
-        "layout": [["a", "b"], ["c", "c"]],
-        "figsize": (PLOT_PARAMS["width_full"], 5.6),
-        "suptitle": "{exp_name} — embedding + responder mean",
-        "cells": {
-            "a": ("pooled_pca_only", {}),
-            "b": ("pooled_umap_only", {}),
-            "c": ("dff_mean_pooled_responders", {}),
         },
     },
 
@@ -151,7 +141,7 @@ MOSAICS = {
         "legend_markerscale": {"d": 0.6},
         "xtick_fontsize": {"c": PLOT_PARAMS["tick_fontsize"]},
         "cells": {
-            "a": ("corr_vs_dist_combined_pearson", {"log1p_suffix": ""}),
+            "a": ("corr_vs_dist_combined_pearson", {}),
             "b": ("pooled_pca_only", {}),
             "c": ("response_violin", {"metric": "height"}),
             # Cadence-matched train means, all cells (analyze_train_dynamics.py);
@@ -308,17 +298,13 @@ MOSAICS = {
         },
         "cells": {
             "a": ("dff_norm", {"ch": "channel 1 A", "subset_suffix": ""}),
-            "b": ("corr_vs_dist_channel_pearson",
-                  {"ch": "channel 1 A", "log1p_suffix": ""}),
+            "b": ("corr_vs_dist_channel_pearson", {"ch": "channel 1 A"}),
             "c": ("dff_norm", {"ch": "channel 1 C", "subset_suffix": ""}),
-            "d": ("corr_vs_dist_channel_pearson",
-                  {"ch": "channel 1 C", "log1p_suffix": ""}),
+            "d": ("corr_vs_dist_channel_pearson", {"ch": "channel 1 C"}),
             "e": ("dff_norm", {"ch": "channel 2 B", "subset_suffix": ""}),
-            "f": ("corr_vs_dist_channel_pearson",
-                  {"ch": "channel 2 B", "log1p_suffix": ""}),
+            "f": ("corr_vs_dist_channel_pearson", {"ch": "channel 2 B"}),
             "g": ("dff_norm", {"ch": "channel 2 D", "subset_suffix": ""}),
-            "h": ("corr_vs_dist_channel_pearson",
-                  {"ch": "channel 2 D", "log1p_suffix": ""}),
+            "h": ("corr_vs_dist_channel_pearson", {"ch": "channel 2 D"}),
         },
     },
 
@@ -431,11 +417,6 @@ def build_mosaic(name, exp_name):
         spec_key, match = cell[0], cell[1]
         cell_exp = cell[2] if len(cell) > 2 else exp_name
         spec, payload, fill = _find_instance(cell_exp, spec_key, match)
-        if spec.multi_panel:
-            raise ValueError(
-                f"mosaic cell '{mkey}' references multi-panel figure "
-                f"'{spec_key}'; compose those via fig.subfigures instead."
-            )
         spec.render(axd[mkey], payload, spec, fill=fill)
         if mkey in titles:
             axd[mkey].set_title(

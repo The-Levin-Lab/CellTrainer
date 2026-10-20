@@ -1,16 +1,11 @@
 """Render-function contract + drivers shared by every ``plots/*`` module.
 
-A render function draws ONE figure's content. Single-axis figures draw onto a
-passed-in ``Axes`` so the SAME function serves both a standalone figure and a
-``subplot_mosaic`` cell (identical fontsizes). The four ``responder_diagnostic``
-figures are the documented exception: they draw onto a passed-in
-``Figure``/``SubFigure`` and build their own gridspec.
+A render function draws ONE figure's content onto a passed-in ``Axes``, so the
+SAME function serves both a standalone figure and a ``subplot_mosaic`` cell
+(identical fontsizes).
 
-    def render_xxx(ax, payload, spec, *, fill):    # single-axis
+    def render_xxx(ax, payload, spec, *, fill):
         ...                                         # ax.plot / set_title / ...
-
-    def render_yyy(fig, payload, spec, *, fill):    # multi-panel exception
-        ...                                         # fig.subplots / gridspec
 
 ``payload`` is the cache slice the figure needs; ``spec`` is the ``FigureSpec``
 (label/title/legend text templates, defined centrally in ``figures_spec.py``);
@@ -28,16 +23,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from common.io_paths import fig_path, save_fig   
+from common.config import EXPERIMENTS
+from common.io_paths import fig_path, save_fig
 from style import PLOT_PARAMS, apply_style, FIGSIZE_DEFAULT   
 
 @dataclass(frozen=True)
 class FigureSpec:
     id: str                       # filename-stem template, e.g. "{ch}_dff_raw{subset_suffix}"
     analysis: str                 # which analysis cache it reads ("dff", ...)
-    render: Callable              # render_*(ax_or_fig, payload, spec, *, fill)
-    scope: str = "experiment"     # experiment | channel | channel_subset | cross_experiment
-    multi_panel: bool = False     # True only for the responder_diagnostic figures
+    render: Callable              # render_*(ax, payload, spec, *, fill)
+    scope: str = "experiment"     # experiment | channel | channel_subset
     title: str = ""
     xlabel: str = ""
     ylabel: str = ""
@@ -119,15 +114,19 @@ def legend_text(spec, key, fill):
     return fmt(spec.legend[key], fill)
 
 
+def exploratory(exp_name):
+    """True when ``exp_name`` sets ``exploratory_figures`` in its config, i.e.
+    renders figures beyond the mosaic panels."""
+    return bool(EXPERIMENTS.get(exp_name, {}).get("exploratory_figures"))
+
+
 # =============================================================================
 # Drivers
 # =============================================================================
 def make_standalone(spec, payload, fill):
     """Render a single-axis figure type and save it as PNG.
 
-    Output goes to ``fig_path(fill["exp_name"], spec.id.format(**fill))``; for
-    cross-experiment figures pass ``fill["exp_name"]`` = the output-bucket dir
-    (e.g. ``"dmso_stim8_comparison"``).
+    Output goes to ``fig_path(fill["exp_name"], spec.id.format(**fill))``.
     """
     apply_style()
     fig, ax = plt.subplots(
@@ -155,28 +154,3 @@ def make_standalone(spec, payload, fill):
     save_fig(fig, fig_path(fill["exp_name"], stem), dpi=PLOT_PARAMS["dpi"])
     plt.close(fig)
     return stem
-
-
-def make_standalone_fig(spec, payload, fill):
-    """Render a multi-panel figure type (the responder_diagnostic exception).
-
-    The render function receives the whole ``Figure`` and owns its gridspec,
-    suptitle, and any ``set_layout_engine('none')`` it needs.
-    """
-    apply_style()
-    fig = plt.figure(
-        figsize=spec.figsize or PLOT_PARAMS["figsize_wide"],
-        dpi=PLOT_PARAMS["dpi"],
-    )
-    spec.render(fig, payload, spec, fill=fill)
-    stem = spec.id.format(**fill)
-    save_fig(fig, fig_path(fill["exp_name"], stem), dpi=PLOT_PARAMS["dpi"])
-    plt.close(fig)
-    return stem
-
-
-def render_one(spec, payload, fill):
-    """Dispatch to the right driver based on ``spec.multi_panel``."""
-    if spec.multi_panel:
-        return make_standalone_fig(spec, payload, fill)
-    return make_standalone(spec, payload, fill)

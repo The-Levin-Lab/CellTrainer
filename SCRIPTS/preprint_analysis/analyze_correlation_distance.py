@@ -2,7 +2,7 @@
 """Correlation-vs-distance analysis (no plotting) →
 analysis_cache/<exp>/correlation_distance.pkl.
 
-Pairwise correlation vs spatial distance over the dF/F0-normalized time series:
+Pairwise Pearson correlation vs spatial distance over the dF/F0-normalized time series:
 the full recording, or, for experiments that set ``corr_train_windows``, each
 stimulus train separately with the per-train r averaged over trains (the rests
 are left out). Per experiment, per channel this caches the figure-ready
@@ -10,17 +10,16 @@ triangle VECTORS (not the NxN matrices):
 
   * ``pw_dist``            — upper-triangle pairwise distance (μm via
                              ``PIXELS_PER_UM``)
-  * ``pw_corr_by_method``  — {"pearson", "spearman"} upper-triangle correlation
-                             vectors (full series or train-averaged)
+  * ``pw_corr``            — upper-triangle Pearson r vector (full series or
+                             train-averaged)
   * ``pair_classes``       — {"RR","NN","RN"} 1-D bool masks aligned to the same
                              triu order (None when no responder threshold)
-  * ``mantel``             — {method: {"all": result, "RR": result|None}} Mantel
+  * ``mantel``             — {"all": result, "RR": result|None} Mantel
                              permutation tests (n_perm=999, rng_seed=42), the
                              pseudoreplication-safe significance test
 
-Plus the pooled-across-channels combined-figure reductions (replicate-level
-Mantel p-values per method per subset, and the combined stat text), and the
-precomputed ``inferential_caveat`` strings. The descriptive least-squares fit
+Plus the pooled-across-channels replicate-level Mantel p-values per subset,
+and the precomputed ``inferential_caveat`` strings. The descriptive least-squares fit
 line is NOT computed here — it is a deterministic render-side concern recomputed
 from the cached vectors in ``plots/correlation_distance.py``.
 """
@@ -46,7 +45,6 @@ from io_utils import lum_dict_to_df
 
 
 MIN_FRAMES_FOR_CORR = 5
-METHODS = ("pearson", "spearman")
 WINDOW_LABEL = "full dF/F0 time series"
 
 
@@ -97,37 +95,7 @@ def _classify_pair_classes(responder_mask):
     }
 
 
-def _combined_mantel_stat_text(per_channel_pairs, method):
-    """One-line Mantel summary for the pooled fit's legend.
-
-    Each channel contributes its own cell-level Mantel r; those per-replicate
-    r values are combined with a one-sample t-test against 0 — the replicate-
-    level biological test. A single pooled Mantel test would mix independent
-    dishes and has no valid label permutation, so it is not used.
-    """
-    r_per_channel = []
-    for entry in per_channel_pairs:
-        res = entry.get("mantel", {}).get(method, {}).get("all")
-        if res and not res.get("insufficient"):
-            r_per_channel.append(res["r_obs"])
-    if not r_per_channel:
-        return "Mantel: no channel had enough cells to test"
-    if len(r_per_channel) < 2:
-        return (
-            f"Mantel r={r_per_channel[0]:+.3f} "
-            f"(1 replicate — no replicate-level test)"
-        )
-    combined = one_sample_t_dz(r_per_channel)
-    if np.isfinite(combined["p_value"]):
-        return (
-            f"Mantel (per-channel r vs 0, {combined['n']} replicates): "
-            f"mean r={combined['mean']:+.3f}, p={combined['p_value']:.3g}, "
-            f"dz={combined['cohen_dz']:+.2f}"
-        )
-    return f"Mantel: {combined['n']} replicate(s) — too few to test"
-
-
-def _combined_mantel_pvalue(per_channel_pairs, method, key):
+def _combined_mantel_pvalue(per_channel_pairs, key):
     """Replicate-level Mantel result for one subset (``key`` = "all" or "RR").
 
     Combines each channel's cell-level Mantel r for ``key`` via a one-sample
@@ -139,7 +107,7 @@ def _combined_mantel_pvalue(per_channel_pairs, method, key):
     """
     r_per_channel = []
     for entry in per_channel_pairs:
-        res = entry.get("mantel", {}).get(method, {}).get(key)
+        res = entry.get("mantel", {}).get(key)
         if res and not res.get("insufficient"):
             r_per_channel.append(res["r_obs"])
     if not r_per_channel:
@@ -222,60 +190,48 @@ def _channel_context(state, exp_name, ch, cfg, responder_masks):
 
 
 def _channel_correlations_and_mantel(ctx):
-    """Pearson + Spearman triangle vectors and the Mantel result dicts.
+    """Pearson triangle vector and the Mantel result dict.
 
     The correlation runs over the full series, or with ``ctx["train_cols"]``
     over each train separately, averaged over trains. Returns
-    ``(pw_corr_by_method, mantel_by_method)`` or ``None`` when the channel (or
-    any train) has too few frames (the source draws an "insufficient samples"
-    placeholder). The Mantel seeds match the source (n_perm=999, rng_seed=42 via
-    the mantel_test default).
+    ``(pw_corr, mantel)`` or ``None`` when the channel (or any train) has too
+    few frames (the source draws an "insufficient samples" placeholder). The
+    Mantel seeds match the source (n_perm=999, rng_seed=42 via the mantel_test
+    default).
     """
     mat_k = ctx["mat_k"]
     segments = ctx["train_cols"] or [np.arange(mat_k.shape[1])]
     if min(len(s) for s in segments) < MIN_FRAMES_FOR_CORR:
         return None
 
-    def _corr(method):
-        return np.mean(
-            [pd.DataFrame(mat_k[:, s]).T.corr(method=method).values
-             for s in segments],
-            axis=0,
-        )
+    cmat = np.mean(
+        [pd.DataFrame(mat_k[:, s]).T.corr(method="pearson").values
+         for s in segments],
+        axis=0,
+    )
 
-    pearson_mat = _corr("pearson")
-    spearman_mat = _corr("spearman")
-    iu = ctx["iu"]
-    pw_corr_by_method = {
-        "pearson": pearson_mat[iu],
-        "spearman": spearman_mat[iu],
-    }
-
-    # Mantel test per correlation method. Permuting cell labels makes the
-    # *cell* (not the pair) the unit of exchangeability
+    # Permuting cell labels makes the *cell* (not the pair) the unit of
+    # exchangeability
     dist_sq = ctx["dist_sq"]
     row_mask = ctx["row_mask"]
-    mantel_by_method = {}
-    for mth, cmat in (("pearson", pearson_mat), ("spearman", spearman_mat)):
-        m_all = mantel_test(dist_sq, cmat, n_perm=999)
-        m_rr = None
-        if row_mask is not None and int(row_mask.sum()) >= 4:
-            rr_idx = np.where(row_mask)[0]
-            m_rr = mantel_test(
-                dist_sq[np.ix_(rr_idx, rr_idx)],
-                cmat[np.ix_(rr_idx, rr_idx)], n_perm=999,
-            )
-        mantel_by_method[mth] = {"all": m_all, "RR": m_rr}
+    m_all = mantel_test(dist_sq, cmat, n_perm=999)
+    m_rr = None
+    if row_mask is not None and int(row_mask.sum()) >= 4:
+        rr_idx = np.where(row_mask)[0]
+        m_rr = mantel_test(
+            dist_sq[np.ix_(rr_idx, rr_idx)],
+            cmat[np.ix_(rr_idx, rr_idx)], n_perm=999,
+        )
 
-    return pw_corr_by_method, mantel_by_method
+    return cmat[ctx["iu"]], {"all": m_all, "RR": m_rr}
 
 
 def analyze(experiments, state):
     """Cache the triangle vectors + pair classes + Mantel dicts per experiment.
 
     Per channel writes the figure-ready vectors; per experiment writes the
-    pooled-across-channels combined reductions (replicate-level Mantel p-values
-    and the combined stat text) and the precomputed inferential-caveat strings.
+    pooled-across-channels replicate-level Mantel p-values and the precomputed
+    inferential-caveat strings.
     """
     responder_masks = get_responder_masks(experiments, state)
 
@@ -295,7 +251,7 @@ def analyze(experiments, state):
             if corr_mantel is None:
                 per_channel.append({"ch": ch, "status": "insufficient_samples"})
                 continue
-            pw_corr_by_method, mantel_by_method = corr_mantel
+            pw_corr, mantel = corr_mantel
 
             # NRK encodes the chamber as a trailing letter ("channel 1 A");
             # C2C12/PC3 channels end in a digit
@@ -307,26 +263,20 @@ def analyze(experiments, state):
                 "status": "ok",
                 "n_cells": ctx["n_cells"],
                 "pw_dist": np.asarray(ctx["pw_dist"], dtype=float),
-                "pw_corr_by_method": {
-                    m: np.asarray(v, dtype=float)
-                    for m, v in pw_corr_by_method.items()
-                },
+                "pw_corr": np.asarray(pw_corr, dtype=float),
                 "pair_classes": ctx["pair_classes"],
-                "mantel": mantel_by_method,
+                "mantel": mantel,
                 "chamber": chamber,
                 "is_chamber": is_chamber,
             }
             per_channel.append(entry)
             per_channel_pairs.append(entry)
 
-        # Pooled-across-channels combined reductions (replicate-level p-values + the combined stat text), per method
-        combined = {}
-        for method in METHODS:
-            combined[method] = {
-                "p_rr": _combined_mantel_pvalue(per_channel_pairs, method, "RR"),
-                "p_all": _combined_mantel_pvalue(per_channel_pairs, method, "all"),
-                "stat_text": _combined_mantel_stat_text(per_channel_pairs, method),
-            }
+        # Pooled-across-channels replicate-level p-values
+        combined = {
+            "p_rr": _combined_mantel_pvalue(per_channel_pairs, "RR"),
+            "p_all": _combined_mantel_pvalue(per_channel_pairs, "all"),
+        }
 
         n_channels = len(channels)
         caveat_per_channel = inferential_caveat(

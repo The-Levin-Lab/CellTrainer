@@ -1,12 +1,11 @@
-"""Render functions for the response-violin figures (reads analysis_cache/<exp>/response_violins.pkl).
+"""Render functions for the response-violin figure (reads analysis_cache/<exp>/response_violins.pkl).
 
-Three standalone single-axis figures are produced per metric in {height, width}:
-  * ``pooled_response_violin_{metric}_dff``            — asymmetric half-violin
-    + notched boxplot + jittered (grey) scatter + mean markers,
-  * ``pooled_response_violin_{metric}_dff_responders`` — same violin with each
-    responder cell's scatter point highlighted,
-  * ``pooled_response_violin_{metric}_dff_train_means`` — per-replicate
-    train-mean lines with a first→last significance bracket.
+One standalone single-axis figure, ``pooled_response_violin_height_dff``: an
+asymmetric half-violin + notched boxplot + jittered (grey) scatter + mean
+markers of the per-stimulus response height.
+
+``render_train_means`` (per-replicate train-mean lines with a first→last
+significance bracket) draws no violin figure; the train_dynamics figures use it.
 
 ``_draw_half_violin_with_box`` and ``_plot_replicate_train_means`` are ported
 verbatim from the original ``response_violins.py``, retargeted from a
@@ -28,8 +27,6 @@ from plots._base import (
 
 NAME = "response_violins"
 
-VIOLIN_SUBSETS = [("", False), ("_responders", True)]
-
 # Asymmetric-violin geometry
 _VIOLIN_BOX_OFFSET = 0.18
 _VIOLIN_BOX_WIDTH = 0.18
@@ -37,22 +34,17 @@ _VIOLIN_SCATTER_JITTER = 0.045
 
 
 def render_violin(ax, payload, spec, *, fill):
-    """Asymmetric half-violin + notched box + jittered/responder scatter + means.
+    """Asymmetric half-violin + notched box + jittered scatter + means.
 
-    ``payload`` supplies ``violin_data`` (ragged list of 1-D arrays), the
-    parallel ``responder_data``, and the per-stim ``x_labels``. When
-    ``payload["highlight_responders"]`` is True, responder cells' scatter points
-    are drawn in the responder color on top of the greyed non-responder cloud.
-    Ported verbatim from ``_draw_half_violin_with_box`` onto the passed ``ax``.
+    ``payload`` supplies ``violin_data`` (ragged list of 1-D arrays) and the
+    per-stim ``x_labels``. Ported from ``_draw_half_violin_with_box`` onto the
+    passed ``ax``.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
 
     violin_data = payload["violin_data"]
     x_label = payload["x_labels"]
-    responder_data = (
-        payload["responder_data"] if payload.get("highlight_responders") else None
-    )
     n_cat = len(violin_data)
     non_empty_idx = [i for i, v in enumerate(violin_data) if len(v) > 0]
     if not non_empty_idx:
@@ -62,34 +54,18 @@ def render_violin(ax, payload, spec, *, fill):
     box_data = [np.asarray(violin_data[i]) for i in non_empty_idx]
 
     rng = np.random.default_rng(42)
-    resp_label_used = False
     for col_idx, bx in zip(non_empty_idx, box_x):
         vd = np.asarray(violin_data[col_idx])
         xs = bx + rng.uniform(
             -_VIOLIN_SCATTER_JITTER, _VIOLIN_SCATTER_JITTER, size=len(vd)
         )
-        if responder_data is not None:
-            rmask = np.asarray(responder_data[col_idx], dtype=bool)
-        else:
-            rmask = np.zeros(len(vd), dtype=bool)
         ax.scatter(
-            xs[~rmask], vd[~rmask],
+            xs, vd,
             color=P["scatter_color"],
             alpha=P["scatter_alpha"],
             s=P["scatter_size"],
             zorder=2, linewidths=0, rasterized=True,
         )
-        if rmask.any():
-            ax.scatter(
-                xs[rmask], vd[rmask],
-                color=P["responder_color"],
-                edgecolors=P["responder_edge"],
-                alpha=0.9,
-                s=P["scatter_size"] * 1.7,
-                linewidths=0.5, zorder=5, rasterized=True,
-                label=None if resp_label_used else legend_text(spec, "responder", fill),
-            )
-            resp_label_used = True
 
     bp = ax.boxplot(
         box_data,
@@ -245,39 +221,17 @@ def render_train_means(ax, payload, spec, *, fill):
 
 
 def iter_figures(blob, exp_name):
-    """Yield ``(spec_key, payload, fill)`` for every response-violin figure."""
-    data = blob["data"]
-
-    for metric, bundle in data.items():
-        base_fill = {
-            "exp_name": exp_name,
-            "metric": metric,
-            "y_label": bundle["y_label"],
-            "title_core": bundle["title_core"],
-            "width_cap_note": bundle["width_cap_note"],
-            "n_total_cells": bundle["n_total_cells"],
-            "n_channels": bundle["n_channels"],
-            "n_total_responders": bundle["n_total_responders"],
-        }
-
-        # The two violin variants (all cells / responders highlighted)
-        for suffix, highlight in VIOLIN_SUBSETS:
-            payload = {
-                "violin_data": bundle["violin_data"],
-                "responder_data": bundle["responder_data"],
-                "x_labels": bundle["x_labels"],
-                "highlight_responders": highlight,
-            }
-            spec_key = ("response_violin_responders" if highlight
-                        else "response_violin")
-            yield (spec_key, payload, dict(base_fill))
-
-        # Per-replicate train means — only when a replicate-level structure
-        # exists (>= 2 channels and fixed trains; matches the source guard)
-        ctm = bundle["chan_train_means"]
-        if ctm is not None and np.asarray(ctm).size:
-            yield (
-                "response_violin_train_means",
-                {"chan_train_means": ctm, "train_p": bundle["train_p"]},
-                dict(base_fill),
-            )
+    """Yield ``(spec_key, payload, fill)`` for the response-height violin."""
+    bundle = blob["data"]
+    fill = {
+        "exp_name": exp_name,
+        "metric": "height",
+        "y_label": bundle["y_label"],
+        "title_core": bundle["title_core"],
+        "n_total_cells": bundle["n_total_cells"],
+        "n_channels": bundle["n_channels"],
+        "n_total_responders": bundle["n_total_responders"],
+    }
+    payload = {"violin_data": bundle["violin_data"],
+               "x_labels": bundle["x_labels"]}
+    yield ("response_violin", payload, fill)

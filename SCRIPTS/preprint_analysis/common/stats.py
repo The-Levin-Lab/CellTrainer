@@ -6,12 +6,10 @@ within a channel are nested/technical observations and pulses within a cell
 are repeated measures. These helpers let each figure report tests at the
 right level:
 
-* ``friedman_with_posthoc`` / ``one_sample_t_dz`` — repeated-measures pulse
-  comparisons (cell-level within an experiment, and replicate-level across
-  channels).
+* ``one_sample_t_dz`` — replicate-level comparisons across channels.
 * ``mantel_test`` — distance-vs-correlation tests that respect the
   non-independence of cell *pairs*.
-* ``bh_fdr`` / ``holm_correction`` — multiple-comparison correction.
+* ``holm_correction`` — multiple-comparison correction.
 * ``inferential_caveat`` — standardized figure footnote naming the unit of
   inference.
 
@@ -19,46 +17,17 @@ Pure functions: numpy/scipy in, plain dict/scalar out. No plotting, no state.
 """
 
 import numpy as np
-from scipy.stats import (
-    friedmanchisquare,
-    rankdata,
-    ttest_1samp,
-    wilcoxon,
-)
+from scipy.stats import ttest_1samp
 
 
 # =============================================================================
 # Multiple-comparison correction
 # =============================================================================
-def bh_fdr(pvalues):
-    """Benjamini-Hochberg adjusted p-values (q-values).
-
-    ``pvalues`` is a 1-D array; non-finite entries (NaN) are excluded from the
-    ranking and returned as NaN. Output is the same shape, clipped to ``<=1``.
-    """
-    p = np.asarray(pvalues, dtype=float)
-    out = np.full(p.shape, np.nan)
-    finite = np.isfinite(p)
-    if not finite.any():
-        return out
-    pv = p[finite]
-    n = pv.size
-    order = np.argsort(pv)
-    ranked = pv[order]
-    adj = ranked * n / np.arange(1, n + 1)
-    adj = np.minimum.accumulate(adj[::-1])[::-1]
-    adj = np.clip(adj, 0.0, 1.0)
-    res = np.empty(n)
-    res[order] = adj
-    out[finite] = res
-    return out
-
-
 def holm_correction(pvalues):
     """Holm step-down adjusted p-values for a small post-hoc family.
 
-    Same NaN handling as :func:`bh_fdr`. Holm is used for the (few) train-pair
-    post-hoc contrasts where strong family-wise control is preferred.
+    ``pvalues`` is a 1-D array; non-finite entries (NaN) are excluded from the
+    ranking and returned as NaN. Output is the same shape, clipped to ``<=1``.
     """
     p = np.asarray(pvalues, dtype=float)
     out = np.full(p.shape, np.nan)
@@ -76,89 +45,6 @@ def holm_correction(pvalues):
     res[order] = adj
     out[finite] = res
     return out
-
-
-# =============================================================================
-# Repeated-measures pulse comparisons
-# =============================================================================
-def matched_pairs_rank_biserial(x, y):
-    """Matched-pairs rank-biserial correlation — Wilcoxon signed-rank effect size.
-
-    Paired vectors ``x``, ``y``; NaN pairs and zero differences are dropped.
-    Returns ``(W+ - W-) / (W+ + W-)`` in ``[-1, 1]`` on ``d = y - x``, so a
-    positive value means ``y`` tends to exceed ``x``.
-    """
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
-    valid = ~np.isnan(x) & ~np.isnan(y)
-    d = y[valid] - x[valid]
-    d = d[d != 0.0]
-    if d.size == 0:
-        return 0.0
-    ranks = rankdata(np.abs(d))
-    w_pos = float(ranks[d > 0].sum())
-    w_neg = float(ranks[d < 0].sum())
-    total = w_pos + w_neg
-    if total == 0:
-        return 0.0
-    return float((w_pos - w_neg) / total)
-
-
-def friedman_with_posthoc(matrix, *, correction="holm"):
-    """Friedman repeated-measures omnibus + pairwise Wilcoxon post-hoc.
-
-    ``matrix`` has shape ``(n_subjects, n_conditions)`` — rows are cells (or
-    channels), columns are the repeated conditions (e.g. the 3 trains). Only
-    complete-case rows (no NaN) are used.
-
-    Returns a dict with ``friedman_stat`` / ``friedman_p``, ``kendall_w`` (the
-    omnibus effect size ``chi2 / (n*(k-1))``) and ``posthoc`` — one entry per
-    condition pair holding the Wilcoxon statistic, raw + adjusted p-values and
-    the matched-pairs rank-biserial effect size. When fewer than 3 complete
-    rows or 3 conditions are available, returns ``{"insufficient": True, ...}``.
-    """
-    arr = np.asarray(matrix, dtype=float)
-    if arr.ndim != 2:
-        return {"insufficient": True, "n": 0, "n_trains": 0}
-    complete = arr[~np.isnan(arr).any(axis=1)]
-    n, k = complete.shape
-    if n < 3 or k < 3:
-        return {"insufficient": True, "n": int(n), "n_trains": int(k)}
-
-    stat, p = friedmanchisquare(*[complete[:, j] for j in range(k)])
-    kendall_w = float(stat / (n * (k - 1))) if n * (k - 1) > 0 else np.nan
-
-    posthoc, raw_ps = [], []
-    for i in range(k):
-        for j in range(i + 1, k):
-            xi, yj = complete[:, i], complete[:, j]
-            try:
-                w_stat, w_p = wilcoxon(xi, yj, zero_method="wilcox")
-            except ValueError:
-                # All paired differences are zero — no signed-rank evidence.
-                w_stat, w_p = np.nan, 1.0
-            posthoc.append({
-                "pair": (i, j),
-                "wilcoxon_stat": float(w_stat) if np.isfinite(w_stat) else np.nan,
-                "p_raw": float(w_p),
-                "rank_biserial": matched_pairs_rank_biserial(xi, yj),
-            })
-            raw_ps.append(w_p)
-
-    adj = (holm_correction(np.array(raw_ps)) if correction == "holm"
-           else bh_fdr(np.array(raw_ps)))
-    for entry, a in zip(posthoc, adj):
-        entry["p_adj"] = float(a)
-
-    return {
-        "insufficient": False,
-        "n": int(n),
-        "n_trains": int(k),
-        "friedman_stat": float(stat),
-        "friedman_p": float(p),
-        "kendall_w": kendall_w,
-        "posthoc": posthoc,
-    }
 
 
 def sem(x):

@@ -1,16 +1,12 @@
 #!/usr/bin/env python3
 """Average-peak analysis (no plotting) → analysis_cache/<exp>/average_peak.pkl.
 
-DMSO experiments only. For each DMSO experiment every per-stimulus response
-segment — the dF/F0 trace from a stimulus onset to ``SEGMENT_MINUTES`` (10 min)
-later, the DMSO inter-stimulus interval — is pooled across all cells and all
-channels and resampled onto a common 0-10 min grid. This step writes only the
-RAW stacked segments the average-peak figures display:
-
-  * ``all_segments_stacked``  — every cell×stim segment (all cells)
-  * ``resp_segments_stacked`` — responder cells only (or None)
-  * ``stim8_stacked``         — responder segments for stimulus #STIM8_INDEX
-                                (or None)
+DMSO experiments only. For each DMSO experiment the responder cells' response
+segment to stimulus #STIM8_INDEX — the dF/F0 trace from the stimulus onset to
+``SEGMENT_MINUTES`` (10 min) later, the DMSO inter-stimulus interval — is
+pooled across channels and resampled onto a common 0-10 min grid. This step
+writes only the RAW stacked segments the average-peak figure displays
+(``stim8_stacked``); the coverage clip and mean ± SEM are render-side.
 """
 
 import os
@@ -39,7 +35,7 @@ STIM8_INDEX = 8
 
 
 def _channel_peak_segments(state, exp_name, ch, cfg, grid, *,
-                           responder_mask=None, stim_indices=None):
+                           responder_mask, stim_indices):
     """Resampled dF/F0 peak segments for one channel.
 
     Returns a list with one ``(n_cells, GRID_POINTS)`` array per stimulus —
@@ -49,10 +45,8 @@ def _channel_peak_segments(state, exp_name, ch, cfg, grid, *,
     are left NaN so they drop out of the mean.
 
     ``responder_mask`` (aligned to the corrected-lum ``CellID`` order) filters
-    the segments to responder cells only when given.
-
-    ``stim_indices`` (a set/sequence of 0-based stimulus indices) restricts the
-    result to those stimuli — used by the stim-#8 derivative figures.
+    the segments to responder cells; ``stim_indices`` (0-based stimulus
+    indices) restricts the result to those stimuli.
     """
     stim_frames = cfg["stim_frames"][ch]
     df = lum_dict_to_df(
@@ -71,13 +65,12 @@ def _channel_peak_segments(state, exp_name, ch, cfg, grid, *,
     F0, _, _ = compute_f0_baseline(state, exp_name, ch, cfg)
     F0_safe = np.where(F0 == 0, np.nan, F0)
     dff = (mat - F0) / F0_safe
-    if responder_mask is not None:
-        dff = dff[np.asarray(responder_mask, dtype=bool)]
+    dff = dff[np.asarray(responder_mask, dtype=bool)]
     minutes = frames_to_min(state, exp_name, ch, frame_nums)
 
     segments = []
     for si, sf in enumerate(stim_frames):
-        if stim_indices is not None and si not in stim_indices:
+        if si not in stim_indices:
             continue
         start_col = frame_to_col.get(int(sf))
         if start_col is None:
@@ -123,11 +116,10 @@ def _pooled_stim8_segments(state, exp_name, cfg, grid, responder_masks):
 
 
 def analyze(experiments, state):
-    """Cache RAW stacked average-peak segments per DMSO experiment.
+    """Cache the RAW stacked stim-#8 responder segments per DMSO experiment.
 
     DMSO experiments are those with ``response_direction == "increase"``;
-    everything else is a no-op (mirrors the source's skip). Per experiment the
-    all-cells, responders-only, and stim-#8 responder segments are stacked and
+    everything else is a no-op (mirrors the source's skip). The segments are
     cached without the render-side coverage clip.
     """
     grid = np.linspace(0.0, SEGMENT_MINUTES, GRID_POINTS)
@@ -137,56 +129,30 @@ def analyze(experiments, state):
         if cfg.get("response_direction") != "increase":
             continue  # DMSO-only
 
-        n_channels = len(cfg["channels"])
-        all_segments = []
-        resp_segments = []
-        for ch in cfg["channels"]:
-            all_segments.extend(
-                _channel_peak_segments(state, exp_name, ch, cfg, grid)
-            )
-            ch_mask = responder_masks.get((exp_name, ch))
-            if ch_mask is not None and np.any(ch_mask):
-                resp_segments.extend(
-                    _channel_peak_segments(
-                        state, exp_name, ch, cfg, grid,
-                        responder_mask=ch_mask,
-                    )
-                )
-
-        if not all_segments:
+        stim8_stacked = _pooled_stim8_segments(
+            state, exp_name, cfg, grid, responder_masks
+        )
+        if stim8_stacked is None:
             print(
-                f"{exp_name}: no peak segments — "
+                f"{exp_name}: no stim-#{STIM8_INDEX} responder segments — "
                 "skipping average-peak cache."
             )
             continue
 
-        all_stacked = np.vstack(all_segments)
-        resp_stacked = np.vstack(resp_segments) if resp_segments else None
-        stim8_stacked = _pooled_stim8_segments(
-            state, exp_name, cfg, grid, responder_masks
-        )
-
         data = {
             "grid": grid,
-            "all_segments_stacked": all_stacked,
-            "resp_segments_stacked": resp_stacked,
             "stim8_stacked": stim8_stacked,
-            "n_channels": int(n_channels),
+            "n_channels": int(len(cfg["channels"])),
         }
         meta = {
             "cell_line": cell_line_label(exp_name),
             "exp_name": exp_name,
-            "n_seg_all": int(all_stacked.shape[0]),
-            "n_seg_resp": (0 if resp_stacked is None
-                           else int(resp_stacked.shape[0])),
-            "n_seg_stim8": (0 if stim8_stacked is None
-                            else int(stim8_stacked.shape[0])),
+            "n_seg_stim8": int(stim8_stacked.shape[0]),
         }
         save_analysis_cache(data, exp_name, "average_peak", meta=meta)
         print(
             f"  cached average_peak.pkl for {exp_name} "
-            f"({meta['n_seg_all']} all / {meta['n_seg_resp']} responder / "
-            f"{meta['n_seg_stim8']} stim-#{STIM8_INDEX} segments)"
+            f"({meta['n_seg_stim8']} stim-#{STIM8_INDEX} responder segments)"
         )
 
 

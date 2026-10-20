@@ -26,7 +26,7 @@ from common.config import EXPERIMENTS
 
 EXPORT_VERSION = 1
 
-# Analyses reproducible from an exported bundle
+# Every analysis is reproducible from an exported bundle
 RUNNABLE = [
     "responders", # run first
     "dff",
@@ -37,8 +37,6 @@ RUNNABLE = [
     "train_dynamics",
     "nrk_hardware_log",
 ]
-
-NEEDS_RAW_FRAMES = ["responder_diagnostic"]
 
 
 # =============================================================================
@@ -222,9 +220,6 @@ def _run(analyses, root, cache_dir):
     import importlib
 
     for a in analyses:
-        if a in NEEDS_RAW_FRAMES:
-            print(f"  SKIP {a}: needs the raw image frames (not redistributed)")
-            continue
         mod = importlib.import_module(f"analyze_{a}")
         fn = getattr(mod, "analyze", None) or getattr(mod, "compute_and_cache")
         print(f">>> {a}")

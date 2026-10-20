@@ -7,7 +7,6 @@ from plots import correlation_distance as _corr
 from plots import response_violins as _violins
 from plots import train_dynamics as _train_dyn
 from plots import nrk_hardware_log as _nrk_hw
-from plots import responder_diagnostic as _diag
 
 FIGURES = {}
 
@@ -44,6 +43,7 @@ _add("dff_mean_pooled_responders", FigureSpec(
     xlabel="time (min)", ylabel="fluorescence",
     legend={"sem": "±1 SEM", "mean": "Pooled mean ({n_total} cells)"},
 ))
+# Exploratory: experiments with "exploratory_figures" only
 _add("dff_pooled_traces", FigureSpec(
     id="dff_pooled_traces", analysis="dff", scope="experiment",
     render=_dff.render_dff_pooled_traces,
@@ -54,48 +54,20 @@ _add("dff_pooled_traces", FigureSpec(
 
 
 # =============================================================================
-# Clustering — PCA + UMAP  (plots/clustering.py)
+# PCA  (plots/clustering.py)
 # =============================================================================
-_SUP_CLUSTERING = "{exp_name} / {ch_label} — PCA + UMAP (no clustering, n={n_cells})"
-
 _add("pooled_pca_only", FigureSpec(
     id="pooled_pca_only", analysis="clustering", scope="experiment",
     render=_clustering.render_pca_only,
     title="PCA: PC1 vs PC2",
     xlabel="PC 1 ({evr0_pct:.1f}% var)", ylabel="PC 2 ({evr1_pct:.1f}% var)",
-    suptitle=_SUP_CLUSTERING,
-))
-_add("pooled_umap_only", FigureSpec(
-    id="pooled_umap_only", analysis="clustering", scope="experiment",
-    render=_clustering.render_umap_only,
-    title="UMAP embedding",
-    xlabel="UMAP 1", ylabel="UMAP 2",
-    suptitle=_SUP_CLUSTERING,
+    suptitle="{exp_name} / {ch_label} — PCA (no clustering, n={n_cells})",
 ))
 
 
 # =============================================================================
 # Average peak  (plots/average_peak.py) — DMSO experiments only
 # =============================================================================
-_LEGEND_AVG = {"band": "Mean ± 3 SEM",
-               "mean": "Average peak (n={n_seg} cell×stim segments)"}
-
-_add("average_peak", FigureSpec(
-    id="average_peak", analysis="average_peak", scope="experiment",
-    render=_avg.render_average_peak,
-    title="{exp_name} — average response peak (all cells)\n"
-          "per-stimulus dF/F₀ segments pooled over {n_channels} channel(s)",
-    xlabel="Time since stimulus onset (min)", ylabel="dF/F₀",
-    legend=_LEGEND_AVG,
-))
-_add("average_peak_responders", FigureSpec(
-    id="average_peak_responders", analysis="average_peak", scope="experiment",
-    render=_avg.render_average_peak,
-    title="{exp_name} — average response peak (responders only)\n"
-          "per-stimulus dF/F₀ segments pooled over {n_channels} channel(s)",
-    xlabel="Time since stimulus onset (min)", ylabel="dF/F₀",
-    legend=_LEGEND_AVG,
-))
 _add("average_peak_responders_stim8", FigureSpec(
     id="average_peak_responders_stim8", analysis="average_peak",
     scope="experiment", render=_avg.render_average_peak_stim8,
@@ -112,36 +84,19 @@ _add("average_peak_responders_stim8", FigureSpec(
 _CORR_CAVEAT = "{caveat}"   # cached inferential_caveat string, via fill
 
 _add("corr_vs_dist_channel_pearson", FigureSpec(
-    id="{ch}_corr_vs_dist_pearson{log1p_suffix}",
+    id="{ch}_corr_vs_dist_pearson",
     analysis="correlation_distance", scope="channel",
     render=_corr.render_corr_vs_dist_channel,
-    title="{title_main}{log1p_note}",
-    xlabel="Pairwise distance (μm)", ylabel="{ylabel_main}",
-    caveat=_CORR_CAVEAT,
-))
-_add("corr_vs_dist_channel_spearman", FigureSpec(
-    id="{ch}_corr_vs_dist_spearman{log1p_suffix}",
-    analysis="correlation_distance", scope="channel",
-    render=_corr.render_corr_vs_dist_channel,
-    title="{title_main}{log1p_note}",
-    xlabel="Pairwise distance (μm)", ylabel="{ylabel_main}",
+    title="Pairwise Pearson r vs. distance: chamber {chamber}",
+    xlabel="Pairwise distance (μm)", ylabel="Pearson r ({window_label})",
     caveat=_CORR_CAVEAT,
 ))
 _add("corr_vs_dist_combined_pearson", FigureSpec(
-    id="corr_vs_dist_combined_pearson{log1p_suffix}",
+    id="corr_vs_dist_combined_pearson",
     analysis="correlation_distance", scope="experiment",
     render=_corr.render_corr_vs_dist_combined,
-    title="Pairwise Pearson r vs. distance{log1p_note}",
-    xlabel="Pairwise distance (μm)", ylabel="{method_label} ({window_label})",
-    caveat=_CORR_CAVEAT,
-))
-_add("corr_vs_dist_combined_spearman", FigureSpec(
-    id="corr_vs_dist_combined_spearman{log1p_suffix}",
-    analysis="correlation_distance", scope="experiment",
-    render=_corr.render_corr_vs_dist_combined,
-    title="{exp_name_disp} — pairwise Spearman ρ vs distance "
-          "({window_label}, all channels combined){log1p_note}",
-    xlabel="Pairwise distance (μm)", ylabel="{method_label} ({window_label})",
+    title="Pairwise Pearson r vs. distance",
+    xlabel="Pairwise distance (μm)", ylabel="Pearson r ({window_label})",
     caveat=_CORR_CAVEAT,
 ))
 
@@ -149,35 +104,12 @@ _add("corr_vs_dist_combined_spearman", FigureSpec(
 # =============================================================================
 # Response violins  (plots/response_violins.py) — DMSO experiments
 # =============================================================================
-_VIOLIN_TITLE = "{exp_name} — pooled per-stimulus {metric} ({title_core}){width_cap_note}"
-_VIOLIN_TITLE_RESP = (
-    "{exp_name} — pooled per-stimulus {metric} ({title_core})\n"
-    "responders highlighted — {n_total_responders}/{n_total_cells} cells "
-    "(pseudo-stimulus permutation threshold){width_cap_note}"
-)
-_VIOLIN_LEGEND = {"mean": "Mean", "median": "Median", "responder": "Responder"}
-
 _add("response_violin", FigureSpec(
     id="pooled_response_violin_{metric}_dff", analysis="response_violins",
     scope="experiment", render=_violins.render_violin,
-    title=_VIOLIN_TITLE,
+    title="{exp_name} — pooled per-stimulus {metric} ({title_core})",
     xlabel="Stimulus onset (min)", ylabel="{y_label}",
-    legend=_VIOLIN_LEGEND, figsize=(6.5, 4.5),
-))
-_add("response_violin_responders", FigureSpec(
-    id="pooled_response_violin_{metric}_dff_responders", analysis="response_violins",
-    scope="experiment", render=_violins.render_violin,
-    title=_VIOLIN_TITLE_RESP,
-    xlabel="Stimulus onset (min)", ylabel="{y_label}",
-    legend=_VIOLIN_LEGEND, figsize=(6.5, 4.5),
-))
-_add("response_violin_train_means", FigureSpec(
-    id="pooled_response_violin_{metric}_dff_train_means", analysis="response_violins",
-    scope="experiment", render=_violins.render_train_means,
-    title="{exp_name} — per-replicate train mean ({metric})\n"
-          "each biological replicate's mean response per stimulus train",
-    xlabel="Stimulus train", ylabel="Mean response ({metric})",
-    legend={"rep": "Rep {rep_num}"},
+    legend={"mean": "Mean", "median": "Median"}, figsize=(6.5, 4.5),
 ))
 
 
@@ -255,37 +187,4 @@ _add("nrk_hardware_log", FigureSpec(
         "mean": "Mean fluorescence",
         "acid": "Acidic pulse ({secs} s)",
     },
-))
-
-
-# =============================================================================
-# Responder QC diagnostics  (plots/responder_diagnostic.py)
-# =============================================================================
-_add("responder_distribution_diagnostic", FigureSpec(
-    id="responder_distribution_diagnostic", analysis="responder_diagnostic",
-    render=_diag.render_distribution, scope="experiment", multi_panel=True,
-    title="Responder distribution diagnostic",
-    suptitle="{exp_name} — responder distribution diagnostic",
-    figsize=(6.5, 8.4),
-))
-_add("responder_stimlock_diagnostic", FigureSpec(
-    id="responder_stimlock_diagnostic", analysis="responder_diagnostic",
-    render=_diag.render_stimlock, scope="experiment", multi_panel=True,
-    title="Stimulus-locked artifact check",
-    suptitle="{exp_name} — stimulus-locked artifact check",
-    figsize=(6.5, 7.2),
-))
-_add("responder_artifact_diagnostic", FigureSpec(
-    id="responder_artifact_diagnostic", analysis="responder_diagnostic",
-    render=_diag.render_artifact, scope="experiment", multi_panel=True,
-    title="Dead-frame & optical-artifact check",
-    suptitle="{exp_name} — dead-frame & optical-artifact check",
-    figsize=(6.5, 11.2),
-))
-_add("responder_f0_diagnostic", FigureSpec(
-    id="responder_f0_diagnostic", analysis="responder_diagnostic",
-    render=_diag.render_f0, scope="experiment", multi_panel=True,
-    title="F0-dependence check",
-    suptitle="{exp_name} — F0-dependence check",
-    figsize=(6.5, 7.7),
 ))

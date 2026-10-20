@@ -6,8 +6,9 @@ single, organized multi-page PDF.
 Layout
 ------
 - One cover page per experiment.
-- Per-experiment "overview" section: corrected_traces, corr_vs_dist.
-- Per-channel section: dff, pca_umap_uncolored, hw_lum_log.
+- Per-experiment "overview" section: pooled traces, PCA, average peak,
+  pooled corr_vs_dist, response violin.
+- Per-channel section: dff, corr_vs_dist, hw_lum_log.
 
 Run from the project root:
     python aggregate_preprint_pdf.py
@@ -35,26 +36,9 @@ OVERVIEW_ORDER = [
     "dff_pooled_traces",
     "dff_mean_pooled_responders",
     "pooled_pca_only",
-    "pooled_umap_only",
-    "average_peak",
-    "average_peak_responders",
     "average_peak_responders_stim8",
-    "average_peak_responders_combined",
-    "average_peak_responders_stim8_combined",
     "corr_vs_dist_combined_pearson",
-    "corr_vs_dist_combined_pearson_log1p",
-    "corr_vs_dist_combined_spearman",
-    "corr_vs_dist_combined_spearman_log1p",
     "pooled_response_violin_height_dff",
-    "pooled_response_violin_height_dff_responders",
-    "pooled_response_violin_height_dff_train_means",
-    "pooled_response_violin_width_dff",
-    "pooled_response_violin_width_dff_responders",
-    "pooled_response_violin_width_dff_train_means",
-    "responder_distribution_diagnostic",
-    "responder_stimlock_diagnostic",
-    "responder_artifact_diagnostic",
-    "responder_f0_diagnostic",
 ]
 PER_CHANNEL_ORDER = [
     "dff_raw",
@@ -64,9 +48,6 @@ PER_CHANNEL_ORDER = [
     "dff_raw_non_responders",
     "dff_norm_non_responders",
     "corr_vs_dist_pearson",
-    "corr_vs_dist_pearson_log1p",
-    "corr_vs_dist_spearman",
-    "corr_vs_dist_spearman_log1p",
     "hw_lum_log",
 ]
 
@@ -74,30 +55,11 @@ CATEGORY_LABELS = {
     "dff_pooled_traces": "dF/F0 traces pooled across channels (all cells) + mean",
     "dff_mean_pooled_responders": "Mean dF/F0 — responders, pooled across channels",
     "pooled_pca_only": "PCA scatter (PC1 vs PC2, no clustering)",
-    "pooled_umap_only": "UMAP embedding (no clustering)",
-    "average_peak": "Average response peak — per-stimulus dF/F0 segments + mean",
-    "average_peak_responders": (
-        "Average response peak — responders only (per-stimulus dF/F0 segments + mean)"
-    ),
     "average_peak_responders_stim8": (
         "Average response peak — stimulus #8 only, responders"
     ),
-    "average_peak_responders_combined": (
-        "Average response peak — responders, PC3 vs C2C12 (combined)"
-    ),
-    "average_peak_responders_stim8_combined": (
-        "Average response peak — stimulus #8, PC3 vs C2C12 (combined)"
-    ),
     "corr_vs_dist_combined_pearson": "Pairwise Pearson r vs. distance (channels combined)",
-    "corr_vs_dist_combined_spearman": "Pairwise Spearman ρ vs. distance (channels combined)",
-    "corr_vs_dist_combined_pearson_log1p": "Pairwise Pearson r vs. distance (combined, log1p axis)",
-    "corr_vs_dist_combined_spearman_log1p": "Pairwise Spearman ρ vs. distance (combined, log1p axis)",
     "pooled_response_violin_height_dff": "Per-stimulus response height (dF/F0)",
-    "pooled_response_violin_height_dff_responders": "Per-stimulus response height — responders highlighted",
-    "pooled_response_violin_height_dff_train_means": "Per-replicate train mean (height)",
-    "pooled_response_violin_width_dff": "Per-stimulus response width (dF/F0)",
-    "pooled_response_violin_width_dff_responders": "Per-stimulus response width — responders highlighted",
-    "pooled_response_violin_width_dff_train_means": "Per-replicate train mean (width)",
     "dff_raw": "Corrected per-cell traces",
     "dff_norm": "dF/F0 normalized traces",
     "dff_raw_responders": "Corrected per-cell traces — responders only",
@@ -105,22 +67,7 @@ CATEGORY_LABELS = {
     "dff_raw_non_responders": "Corrected per-cell traces — non-responders only",
     "dff_norm_non_responders": "dF/F0 normalized traces — non-responders only",
     "corr_vs_dist_pearson": "Pairwise Pearson r vs. distance",
-    "corr_vs_dist_spearman": "Pairwise Spearman ρ vs. distance",
-    "corr_vs_dist_pearson_log1p": "Pairwise Pearson r vs. distance (log1p axis)",
-    "corr_vs_dist_spearman_log1p": "Pairwise Spearman ρ vs. distance (log1p axis)",
     "hw_lum_log": "Hardware feedback fluorescence (log)",
-    "responder_distribution_diagnostic": (
-        "Responder diagnostic — per-cell Δ dF/F0 distribution vs. threshold"
-    ),
-    "responder_stimlock_diagnostic": (
-        "Responder diagnostic — stimulus-locked artifact check + open questions"
-    ),
-    "responder_artifact_diagnostic": (
-        "Responder diagnostic — dead-frame proximity + perfusion/optical artifact"
-    ),
-    "responder_f0_diagnostic": (
-        "Responder diagnostic — F0 dependence (1/F0 normalization check)"
-    ),
 }
 
 PLOT_PARAMS = {

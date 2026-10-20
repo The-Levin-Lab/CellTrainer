@@ -16,9 +16,8 @@ ANALYSES="all"
 #   dff                   — dF/F0 stacked traces + responder-pooled mean
 #   average_peak          — per-stimulus dF/F0 peak segments (DMSO only)
 #   correlation_distance  — pairwise correlation vs spatial distance + Mantel
-#   clustering            — pooled PCA + UMAP embeddings (no clustering)
-#   response_violins      — pooled per-stim height/width arrays + train means
-#   responder_diagnostic  — responder QC panels (+ frame-image sharpness)
+#   clustering            — pooled PCA (no clustering)
+#   response_violins      — pooled per-stim response heights
 #   train_dynamics        — cadence-matched train means, pulse profiles (DMSO)
 #   nrk_hardware_log      — hardware feedback luminosity log (NRK only)
 
@@ -40,7 +39,6 @@ ALL_ANALYSES=(
     correlation_distance
     clustering
     response_violins
-    responder_diagnostic
     train_dynamics
     nrk_hardware_log
 )
