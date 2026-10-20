@@ -12,7 +12,7 @@ import numpy as np
 from scipy.stats import linregress
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common.config import OUT_ROOT   
+from common.config import EXPERIMENTS, OUT_ROOT   
 from common.io_paths import load_analysis_cache   
 from common.stats import holm_correction   
 from plots._base import sig_stars, title_of, xlabel_of, ylabel_of   
@@ -95,14 +95,6 @@ def _facts_dff_pooled(payload, fill, spec):
         f"Responders pooled across {n_ch} channel(s) "
         f"({fill['n_total']} of {n_all} cells imaged were responders).",
     ]
-    resp_params = load_analysis_cache(fill["exp_name"], "responders")["data"]["params"]
-    if resp_params.get("cadence_match"):
-        facts.append(
-            "Responder calls are cadence-matched: each pulse of trains 2–3, and "
-            "each pseudo-stimulus of the threshold null in the fast-sampled "
-            "stretch, is measured on the frame pattern of the matching train-1 "
-            "pulse."
-        )
     if payload.get("stim_aligned"):
         facts.append(
             f"{len(payload['spans'])} stimulus pulses shaded "
@@ -322,10 +314,12 @@ def _facts_nrk_hw_log(payload, fill, spec):
 
 
 _CADENCE_NOTE = (
-    "Cadence-matched: each pulse of trains 2+ is measured on the frames at "
-    "the acquisition-grid offsets of the same pulse in train 1, so the "
-    "response window, pre-stim baseline and width cap cover the same "
-    "minutes in every train; train 1 is unchanged.")
+    "Frames after minute ~89 were thinned to train 1's frame pattern (see "
+    "Methods).")
+
+# Mosaics that get no frame-rate / response-window notes: Fig 4 is bare traces
+# up to minute 90 with no per-pulse measurements
+_NO_METHOD_NOTES = {"c2c12_ch3_dff_pair"}
 
 
 def _facts_train_dyn_means(payload, fill, spec):
@@ -348,7 +342,6 @@ def _facts_train_dyn_means(payload, fill, spec):
             f"line = no trend ({payload['chance']:g}). Mean across wells, each "
             f"tested against {payload['chance']:g} (one-sample t, two-sided): "
             f"{per_train}; star over a train = p < 0.05.")
-    facts.append(_CADENCE_NOTE)
     return "Cadence-matched train means", facts
 
 
@@ -367,7 +360,6 @@ def _facts_train_dyn_pulse_wells(payload, fill, spec):
             for t in range(len(spans) // k))
         facts.append(f"Well {ch_i + 1} minutes covered (response window / "
                      f"baseline / width cap): {per_train}.")
-    facts.append(_CADENCE_NOTE)
     return "Cadence-matched height per pulse", facts
 
 
@@ -380,7 +372,6 @@ def _facts_train_dyn_pulse_mean(payload, fill, spec):
         "Means per pulse: " + " ".join(f"{m:.3f}" for m in mu) + ".",
         "Dotted line joins the last pulse of a train to the first pulse of "
         "the next, across the shaded rest.",
-        _CADENCE_NOTE,
     ]
     return "Cadence-matched height per pulse, mean across wells", facts
 
@@ -406,7 +397,6 @@ def _facts_train_dyn_within(payload, fill, spec):
             f"{len(payload['shape_p'])} trains: {holm}.")
     else:
         facts.append("Descriptive only (responders are the tested cell set).")
-    facts.append(_CADENCE_NOTE)
     return "Cadence-matched within-train curves", facts
 
 
@@ -447,8 +437,8 @@ OVERVIEWS = {
         "panel A (schematic) is not generated here."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
-        "row; the single-cell response violins and per-replicate train means "
-        "on the bottom."),
+        "row; the single-cell response violins and the responders' "
+        "within-train curves on the bottom."),
     "c2c12_learning_scores": (
         "C2C12 learning scores: one row per measure, each pairing the "
         "observed-vs-shuffled score histogram (left) with its permutation "
@@ -474,15 +464,15 @@ OVERVIEWS = {
         "Pearson-r vs distance scatter (right). Rows: channel 1 chambers A, C "
         "then channel 2 chambers B, D. No shared y-scale."),
     "c2c12_train_dynamics": (
-        "C2C12 cadence-matched train dynamics, responders only: per-well "
-        "train means of response height and width (top row) and of their net "
-        "trend scores (middle row), over the per-pulse height of each well "
-        "(bottom)."),
+        "C2C12 train dynamics, wells as replicates. Left half all cells, "
+        "right half responders only. Height per pulse (A–D), train means of "
+        "height and width (E–H), within-train curves (I, J), net trend "
+        "scores (K–N). Panel J is also Figure 6D."),
     "c2c12_pulse_profiles": (
-        "C2C12 cadence-matched height per pulse, mean across the three wells: "
+        "C2C12 height per pulse, mean across the three wells: "
         "all cells (top) over responders only (bottom)."),
     "c2c12_within_train_curves": (
-        "C2C12 cadence-matched within-train curves, height divided by the "
+        "C2C12 within-train curves, height divided by the "
         "train's pulse 1: all cells (left) beside responders only (right), "
         "on one shared y-scale."),
 }
@@ -507,9 +497,10 @@ def _resolve_exp(name, m, experiments):
 
 
 def _layout_sketch(m):
+    """One line per layout row; a panel spanning several columns shows once."""
     return "\n".join(
         "  " + "".join(f"[{panel_letter(m, k)}]" if k != "." else "[ ]"
-                       for k in row)
+                       for i, k in enumerate(row) if i == 0 or k != row[i - 1])
         for row in m["layout"]
     )
 
@@ -552,6 +543,22 @@ def build_caption(name, experiments):
         for ln in _wrap(OVERVIEWS[name], 74):
             lines.append("  " + ln)
         lines.append("")
+    for e in ([] if name in _NO_METHOD_NOTES else src_exps):
+        cfg = EXPERIMENTS.get(e, {})
+        if cfg.get("cadence_match"):
+            lines.append(f"Frame-rate correction ({e}):")
+            for ln in _wrap(_CADENCE_NOTE, 74):
+                lines.append("  " + ln)
+            lines.append("")
+        if cfg.get("time_windows"):
+            near, far = cfg["baseline_window_minutes"]
+            lo, hi = cfg["response_window_minutes"]
+            lines.append(f"Response windows ({e}):")
+            for ln in _wrap(
+                f"Response height = maximum {lo:g}–{hi:g} min after onset "
+                f"minus mean {near:g}–{far:g} min before.", 74):
+                lines.append("  " + ln)
+            lines.append("")
     lines.append("Layout (reading order):")
     lines.append(_layout_sketch(m))
     lines.append("")

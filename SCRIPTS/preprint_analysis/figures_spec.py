@@ -248,14 +248,14 @@ _add("train_dyn_width", FigureSpec(
 _add("train_dyn_net_height", FigureSpec(
     id="train_dynamics_net_height{subset_suffix}", analysis="train_dynamics",
     scope="experiment", render=_violins.render_train_means,
-    title="Sensitization − habituation, height",
+    title="Net height",
     xlabel="Stimulus train", ylabel="New maxima − new minima per train",
     suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
 ))
 _add("train_dyn_net_width", FigureSpec(
     id="train_dynamics_net_width{subset_suffix}", analysis="train_dynamics",
     scope="experiment", render=_violins.render_train_means,
-    title="Sensitization − habituation, width",
+    title="Net width",
     xlabel="Stimulus train", ylabel="New width maxima − minima per train",
     suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
 ))
