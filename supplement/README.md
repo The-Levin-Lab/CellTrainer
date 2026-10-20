@@ -145,7 +145,8 @@ installing the environment (see the top-level `README.md`):
 ```bash
 python SCRIPTS/preprint_analysis/load_supplement.py \
     --analyses responders dff average_peak correlation_distance \
-               clustering response_violins learning_scores nrk_hardware_log
+               clustering response_violins learning_scores train_dynamics \
+               nrk_hardware_log
 
 ./run_aggregate_plots.sh        # render the figures
 ```
@@ -158,9 +159,17 @@ a run made from the raw frames).
 This reproduces the responder classification, dF/F0 traces, per-stimulus peak
 analysis, PCA/UMAP embeddings, correlation-vs-distance and Mantel tests,
 response violins, the habituation / sensitization / anticipation learning
-scores, and the NRK hardware-feedback log figure. Each experiment's random
+scores, the cadence-matched train dynamics (including the within-train
+curves), and the NRK hardware-feedback log figure. Each experiment's random
 draws are seeded per experiment, so running all experiments in one call (as
 above) gives the same numbers as running them one at a time.
+
+The C2C12 tables hold every acquired frame. C2C12 frames came at mixed
+~21 s / ~42 s intervals until minute ~89 and every ~21 s afterwards, so the
+loader drops frames after minute ~89 to copy the frame pattern around the
+matching train-1 pulse before any analysis runs (145–146 of 553 frames per
+chamber); see `common/cadence.py`. Pass `thin_cadence=False` to `load_state`
+for the full recording.
 
 **Not reproducible from this bundle** (requires the raw frames): the
 frame-sharpness panel of the responder diagnostic. Segmentation and tracking

@@ -22,8 +22,10 @@ run_aggregate_plots.sh   ──▶ make_figures.py ─▶ <OUT_ROOT>/<exp>/*.png
    enforces this order. Background-correction state is cached per experiment so
    repeat runs are fast.
 2. **`run_aggregate_plots.sh`** runs `make_figures.py`, which loads each cache and renders
-   standalone PNGs plus the named mosaics. Optionally runs
-   `aggregate_preprint_pdf.py` (set `AGGREGATE_PDF=true`).
+   standalone PNGs plus the named mosaics. A mosaic that is a preprint figure
+   is saved as `mosaics/Fig<N>_<name>.png` (its `preprint_fig` in
+   `plots/mosaics.py`). Optionally runs `aggregate_preprint_pdf.py` (set
+   `AGGREGATE_PDF=true`).
 3. **`make_mosaic_captions.py`** (optional) writes a `.txt` caption beside each
    saved mosaic.
 
@@ -74,6 +76,53 @@ The same goes for `load_supplement.py`. After editing either one without
 re-running the export, copy it into `supplement/` and update only its line in
 `supplement/CHECKSUMS.sha256`.
 
+## Cadence matching (preprint v2)
+
+C2C12 frames arrive at mixed ~21 s / ~42 s gaps until minute ~89 and at a
+steady ~21 s afterwards. The pipeline's response window, pre-stim baseline and
+width cap are frame counts, so on the raw recording they cover different
+minutes in train 1 than in trains 2–3, and a maximum over denser frames can
+read higher.
+
+For experiments that set `cadence_match` in `common/config.py` (C2C12 only),
+`prepare_state` and `load_supplement.load_state` thin the recording before any
+analysis runs (`common/cadence.py`). Frames after the last skipped acquisition
+are dropped from `corrected_lum` and `traj_by_channel`: each one belongs to
+the stimulus whose stretch holds it (from that stimulus's pre-stim baseline to
+the next one's) and is kept only if a frame sits at the same acquisition-grid
+offset from the matching train-1 pulse; the rests copy the frame spacing
+around train 1. Train 1 and everything before minute ~89 keep all their frames.
+145–146 of 553 frames per chamber go. Every C2C12 analysis (traces,
+correlation vs. distance, PCA/UMAP, responders, violins, learning scores,
+average peaks, train dynamics) therefore runs at one cadence. Frame numbers
+keep their timestamps, so column indices are no longer frame numbers; convert
+columns to minutes with `stim_helpers.column_minutes`. The supplement bundle
+keeps every frame (`export_supplement.py` passes `thin_cadence=False`).
+
+C2C12 also sets `time_windows`, so its per-pulse windows are physical time,
+not frame counts (`common/baseline_window.stim_windows`): the baseline is the
+mean dF/F₀ of the frames 0.5–3.0 min before onset (`baseline_window_minutes`)
+and the response is the maximum over the frames 0.5–5.0 min after it
+(`response_window_minutes`), for real and pseudo stimuli alike. On the thinned
+recording that is 4–5 baseline and 8–9 window frames per pulse, the same
+pattern in every train. The width cap is the smallest pulse spacing in
+minutes, and a pseudo-stimulus is valid only where its baseline-to-window span
+overlaps no real stimulus's span. Experiments without `time_windows` (PC-3,
+NRK) keep the 5-frame baseline and the frame-count window.
+
+`analyze_train_dynamics.py` summarises the per-pulse responses with the wells
+as replicates, for all cells and for responders only: per-well train means of
+height, width and their net trend scores (new maxima − new minima), height per
+pulse, and within-train curves (height / pulse 1). `plots/train_dynamics.py`
+renders them; the train-mean panels reuse the preprint-v1 Figure 6D renderer,
+`plots/response_violins.render_train_means`. Preprint v2 Figure 6D is the
+responders' within-train curves (`train_dyn_within_train`, `_responders`), and
+preprint v2 Figure 7 (mosaic `c2c12_train_dynamics`) holds all 14
+train-dynamics panels. The v1 Figure 7 mosaic `c2c12_learning_scores` and the
+subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
+defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
+`run_aggregate_plots.sh`.
+
 ## Notes
 
 - Imports of `common`/`plots` resolve via `sys.path` inserts computed from each
@@ -84,7 +133,8 @@ re-running the export, copy it into `supplement/` and update only its line in
 - `common/io_paths.py` stamps an `ANALYSIS_VERSION` into each cache and refuses to
   load a mismatched pickle — bump it when a cache schema changes. Version 2
   (learning-score population p-values cached) needs caches written by version 1
-  to be regenerated before plotting.
+  to be regenerated before plotting. Version 3 (cadence-matched C2C12 responder
+  calls) does the same for version-2 caches.
 - Random draws (the responder pseudo-stimulus null, permutation nulls) are
   seeded per experiment, so an analysis gives the same numbers whether
   experiments run in one process (`load_supplement.py`) or one per process

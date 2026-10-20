@@ -31,8 +31,8 @@ Or programmatically::
 
 The one analysis that needs the raw images, ``responder_diagnostic`` (its
 frame-sharpness panel), cannot be reproduced from this bundle; everything else
-can, including the NRK hardware-feedback log figure, which reads each NRK
-chamber's ``*_hardware_feedback_log.json``.
+can, including the cadence-matched train dynamics and the NRK hardware-feedback
+log figure, which reads each NRK chamber's ``*_hardware_feedback_log.json``.
 """
 
 import argparse
@@ -59,6 +59,7 @@ RUNNABLE = [
     "clustering",
     "response_violins",
     "learning_scores",
+    "train_dynamics",
     "nrk_hardware_log",
 ]
 
@@ -144,13 +145,15 @@ def _load_chamber(root, entry):
     return meta, corrected, traj, bg_trace, bg_min, frame_minutes_src, hw_log
 
 
-def load_state(root="supplement", experiments=None):
+def load_state(root="supplement", experiments=None, thin_cadence=True):
     """Return ``(experiments_cfg, state)`` rebuilt from the bundle at ``root``.
 
     ``experiments_cfg`` is a deep copy of ``common.config.EXPERIMENTS`` holding
     only the experiments present in the bundle, with ``stim_frames`` filled in
     from the exported metadata (normally done by ``resolve_all_stim_frames``,
-    which needs the hardware logs / timestamp CSVs).
+    which needs the hardware logs / timestamp CSVs). As in ``prepare_state``,
+    experiments that set ``cadence_match`` are thinned to train 1's frame
+    pattern unless ``thin_cadence`` is False (the bundle keeps every frame).
     """
     with open(os.path.join(root, "index.json")) as f:
         index = json.load(f)
@@ -204,6 +207,9 @@ def load_state(root="supplement", experiments=None):
             c for c in EXPERIMENTS[name]["channels"] if c in loaded[name]
         ]
 
+    if thin_cadence:
+        from common.cadence import thin_to_train1_cadence
+        thin_to_train1_cadence(cfgs, state)
     return cfgs, state
 
 
@@ -219,8 +225,10 @@ def install(root="supplement"):
     """
     import common.pipeline as pipeline
 
-    def _patched(experiments, *, recompute_bg=False, check_direction=True):
-        _, state = load_state(root, experiments=list(experiments))
+    def _patched(experiments, *, recompute_bg=False, check_direction=True,
+                 thin_cadence=True):
+        _, state = load_state(root, experiments=list(experiments),
+                              thin_cadence=thin_cadence)
         return state
 
     pipeline.prepare_state = _patched
