@@ -83,6 +83,13 @@ def _facts_dff_trace(payload, fill, spec):
     return kind, facts
 
 
+# Cells pooled from several channels are matched by time (analyze_dff /
+# analyze_clustering), not by frame position
+_TIME_MATCH_NOTE = (
+    "Channels matched by time: each channel's traces are linearly resampled "
+    "onto the first channel's frame times, over the span every channel covers.")
+
+
 def _facts_dff_pooled(payload, fill, spec):
     n_all = sum(n for _, n in payload["per_channel_counts"])
     n_ch = len(payload["per_channel_counts"])
@@ -92,6 +99,8 @@ def _facts_dff_pooled(payload, fill, spec):
         f"Responders pooled across {n_ch} channel(s) "
         f"({fill['n_total']} of {n_all} cells imaged were responders).",
     ]
+    if n_ch > 1:
+        facts.append(_TIME_MATCH_NOTE)
     if payload.get("stim_aligned"):
         facts.append(
             f"{len(payload['spans'])} stimulus pulses shaded "
@@ -115,6 +124,8 @@ def _facts_pca(payload, fill, spec):
         f"PC 1 explains {fill['evr0_pct']:.1f}% of variance; "
         f"PC 2 explains {fill['evr1_pct']:.1f}%.",
     ]
+    if fill["ch_label"].count(",") > 0:
+        facts.append(_TIME_MATCH_NOTE)
     return "PCA scatter (PC1 vs PC2)", facts
 
 
@@ -148,7 +159,7 @@ def _facts_corr_channel(payload, fill, spec):
             )
     # All-cells fit + per-cell Mantel p
     n, s, r = _fit_stats(d, c)
-    facts.append(_corr_fit_line("All cells (gray line)", n, s, r))
+    facts.append(_corr_fit_line("All cells (black line)", n, s, r))
     m_all = payload.get("mantel_all")
     if m_all and not m_all.get("insufficient"):
         facts.append(
@@ -184,7 +195,7 @@ def _facts_corr_combined(payload, fill, spec):
                 f"mean per-channel r = {p_rr['mean_r']:.3f})."
             )
     n, s, r = _fit_stats(d, c)
-    facts.append(_corr_fit_line("All cells (gray line)", n, s, r))
+    facts.append(_corr_fit_line("All cells (black line)", n, s, r))
     p_all = payload.get("p_all")
     if p_all is not None:
         facts.append(
@@ -296,14 +307,17 @@ def _facts_nrk_hw_log(payload, fill, spec):
     reg = payload["setpoint_regions_min"]
     setpoints = ", ".join(f"{r['setpoint']:.2f}" for r in reg)
     secs = int(payload["pulse_duration"] * 60)
-    n_acid = len(payload["acid_min"])
     y0, y1 = payload["y_lim"]
     x0, x1 = payload["x_lim"]
+    # The log runs past the plotted x-range: count only the pulses drawn
+    acid = np.asarray(payload["acid_min"], dtype=float)
+    n_acid = int(((acid < x1) & (acid + payload["pulse_duration"] > x0)).sum())
     facts = [
         f"Hardware-feedback controlled mean fluorescence, chamber "
         f"{fill['chamber']} ({fill['ch']}).",
         f"Setpoint band(s) at {setpoints}; line = measured mean fluorescence.",
-        f"{n_acid} acidic pulse(s) shaded ({secs} s each).",
+        f"{n_acid} acidic pulse(s) shaded ({secs} s each) within the plotted "
+        f"{x0:.0f}–{x1:.0f} min.",
         f"x-axis {x0:.0f}–{x1:.0f} min; y-axis {y0:.2f}–{y1:.2f} "
         "(per-chamber scale, not shared).",
     ]
@@ -354,10 +368,13 @@ def _facts_train_dyn_returns(payload, fill, spec):
 def _facts_train_dyn_superplot(payload, fill, spec):
     title, facts = _facts_train_dyn_means(payload, fill, spec)
     n = ", ".join(str(len(v)) for v in payload["cell_values"])
+    pooled = ("responders" if fill.get("subset_suffix") == "_responders"
+              else "cells")
     facts[0] = (
         f"{fill['cells_label']} (n = {n} per well); each cell's mean over the "
         "train's pulses as a dot in its well's color over a gray violin of all "
-        "cells; large markers = each well's mean, joined across trains.")
+        f"{len(payload['cell_values'])} wells' {pooled} pooled; large markers = "
+        "each well's mean, joined across trains.")
     return title, facts
 
 
@@ -466,12 +483,14 @@ FACTS_BY_SPEC = {
     "dff_raw": _facts_dff_trace,
     "dff_norm": _facts_dff_trace,
     "dff_mean_pooled_responders": _facts_dff_pooled,
+    "dff_mean_pooled_responders_unthinned": _facts_dff_pooled,
     "pooled_pca_only": _facts_pca,
     "corr_vs_dist_channel_pearson": _facts_corr_channel,
     "corr_vs_dist_combined_pearson": _facts_corr_combined,
     "response_violin": _facts_violin,
     "response_violin_split": _facts_violin_split,
     "average_peak_responders_stim8": _facts_avg_peak_stim8,
+    "average_peak_responders_stim8_unthinned": _facts_avg_peak_stim8,
     "nrk_hardware_log": _facts_nrk_hw_log,
     "train_dyn_height": _facts_train_dyn_means,
     "train_dyn_width": _facts_train_dyn_means,
@@ -631,7 +650,7 @@ def build_caption(name, experiments):
         cfg = EXPERIMENTS.get(e, {})
         if cfg.get("cadence_match"):
             lines.append(f"Frame-rate correction ({e}):")
-            for ln in _wrap(_CADENCE_NOTE, 74):
+            for ln in _wrap(m.get("cadence_note", _CADENCE_NOTE), 74):
                 lines.append("  " + ln)
             lines.append("")
         if cfg.get("time_windows"):

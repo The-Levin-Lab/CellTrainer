@@ -5,10 +5,12 @@ Computes the figure-ready intermediates the dF/F0 figures display:
   * per (experiment, channel): corrected-fluorescence matrix, dF/F0 matrix,
     time axis, F0 note, stim spans
   * per experiment: the pooled-across-channels responder dF/F0 mean ± SEM and
-    each channel's cell count
+    each channel's cell count, the channels matched by time (each resampled
+    onto the first channel's frame minutes)
 
 Experiments that set ``exploratory_figures`` also get each channel's responder
-mask and the pooled all-cells dF/F0 matrix + mean.
+mask and the pooled all-cells dF/F0 matrix + mean. Cadence-thinned experiments
+also get the pooled responder mean ± SEM over every frame (``pooled_unthinned``).
 
 The matplotlib rendering lives in ``plots/dff.py``; this script writes only
 numbers. dF/F0 math is the verbatim ``(mat - F0) / F0_safe`` with F0 from
@@ -31,7 +33,7 @@ from common.stim_helpers import (
     stim_spans_min,
     stim_timing_aligned_across_channels,
 )
-from common.time_axis import frames_to_min
+from common.time_axis import frames_to_min, resample_rows, shared_minutes
 
 sys.path.insert(0, "SCRIPTS/core_pipeline")
 from io_utils import lum_dict_to_df   
@@ -76,31 +78,32 @@ def _channel_dff(state, exp_name, ch, cfg):
     }
 
 
-def _pooled(state, exp_name, cfg, responder_masks, *, all_cells):
+def _pooled(state, exp_name, cfg, responder_masks, *, all_cells,
+            lum_key="corrected_lum"):
     """Pool dF/F0 across channels: responders (mean ± SEM), plus all cells
-    (matrix + mean) when ``all_cells``."""
+    (matrix + mean) when ``all_cells``. Channels are matched by time, not
+    frame position: each channel's dF/F0 is resampled onto the first
+    channel's frame minutes (``time_axis.resample_rows``). ``lum_key`` picks
+    the state's fluorescence (``corrected_lum_unthinned`` keeps every frame)."""
     channels = cfg["channels"]
     per_ch = {}
     for ch in channels:
-        df = lum_dict_to_df(state["corrected_lum"][exp_name][ch]).set_index("CellID")
-        cols, _ = _frame_cols(df)
-        per_ch[ch] = (df, cols)
-    if any(not cols for _, cols in per_ch.values()):
+        df = lum_dict_to_df(state[lum_key][exp_name][ch]).set_index("CellID")
+        cols, nums = _frame_cols(df)
+        per_ch[ch] = (df, cols, frames_to_min(state, exp_name, ch, nums))
+    if any(not cols for _, cols, _ in per_ch.values()):
         return None
-    n_common = min(len(cols) for _, cols in per_ch.values())
 
     ref_ch = channels[0]
-    ref_cols = per_ch[ref_ch][1][:n_common]
-    ref_nums = np.array([int(str(c).lstrip("f")) for c in ref_cols])
-    frame_min = frames_to_min(state, exp_name, ref_ch, ref_nums)
+    frame_min = shared_minutes([per_ch[ch][2] for ch in channels])
 
     all_rows, resp_rows, counts = [], [], []
     for ch in channels:
-        df, cols = per_ch[ch]
-        mat = df[cols[:n_common]].values
+        df, cols, mins = per_ch[ch]
+        mat = df[cols].values
         F0, _, _ = compute_f0_baseline(state, exp_name, ch, cfg)
         F0_safe = np.where(F0 == 0, np.nan, F0)
-        dff_mat = (mat - F0) / F0_safe
+        dff_mat = resample_rows((mat - F0) / F0_safe, mins, frame_min)
         all_rows.append(dff_mat)
         counts.append((ch, int(mat.shape[0])))
         mask = responder_masks.get((exp_name, ch))
@@ -153,6 +156,12 @@ def analyze(experiments, state):
         data = {"per_channel": per_channel,
                 "pooled": _pooled(state, exp_name, cfg, responder_masks,
                                   all_cells=exploratory)}
+        # Cadence-thinned experiments: the responder mean at every frame too
+        # (Fig 8 trace, display only)
+        if exp_name in state.get("corrected_lum_unthinned", {}):
+            data["pooled_unthinned"] = _pooled(
+                state, exp_name, cfg, responder_masks, all_cells=False,
+                lum_key="corrected_lum_unthinned")
         meta = {"cell_line": cell_line_label(exp_name), "exp_name": exp_name}
         save_analysis_cache(data, exp_name, "dff", meta=meta)
         print(f"  cached dff.pkl for {exp_name} ({len(per_channel)} channels)")

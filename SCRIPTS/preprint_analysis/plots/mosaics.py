@@ -58,6 +58,8 @@ mosaics are unchanged):
   cleanly.
 * ``preprint_fig`` — the preprint figure number this mosaic is; the PNG is then
   saved as ``Fig<N>_<name>.png`` (see ``mosaic_filename``).
+* ``cadence_note`` — caption text replacing the default frame-rate-correction
+  note (``make_mosaic_captions.py``), e.g. for panels drawn from every frame.
 
 Every mosaic PNG is written to the shared ``<OUT_ROOT>/mosaics/`` folder.
 """
@@ -104,6 +106,7 @@ MOSAICS = {
         "preprint_fig": 5,
         "layout": [["a"], ["b"], ["c"], ["d"]],
         "figsize": (PLOT_PARAMS["width_full"], 9.0),
+        "experiments": ["c2c12_dmso_09APR26"],
         # Pooled-responder panel (d) a touch taller; chamber traces shorter
         "gridspec_kw": {"height_ratios": [1.0, 1.0, 1.0, 1.4]},
         # Preprint Fig 5: A is the schematic; one B covers the three chamber
@@ -127,6 +130,9 @@ MOSAICS = {
         "preprint_fig": 6,
         "layout": [["a", "b"], ["c", "c"]],
         "figsize": (9.5, 6.5),
+        # PC-3 has every one of these panels too; without this a default
+        # all-experiments run would overwrite Fig 6 with the PC-3 version
+        "experiments": ["c2c12_dmso_09APR26"],
         "gridspec_kw": {"width_ratios": [1.6, 1.0]},
         "box_aspect": {"b": 1.0},
         # Full-width C: smaller axes-fraction offset keeps its letter under A's
@@ -159,16 +165,18 @@ MOSAICS = {
             "a": "Peak heights",
             "b": "Peak widths",
             "c": "Mean peak heights", "d": "Mean peak widths", "e": "Returns",
-            "f": "Trend score peak heights", "g": "Trend score peak widths",
+            "f": "Peak heights trend score", "g": "Peak widths trend score",
             "h": "Anticipation",
         },
         "ylabels": {
             "a": "Height (dF/F₀)", "b": "Width (min)",
             "c": "Height (dF/F₀)", "d": "Width (min)",
             "e": "Cells (%)",
-            "f": "New max − new min", "g": "New max − new min",
+            "f": "Trend score", "g": "Trend score",
             "h": "Rest z at +10 min",
         },
+        # Anticipation's rests share the train-mean panels' x-axis label
+        "xlabels": {"h": "Stimulus train"},
         # Train-mean panels: bare train numbers (anticipation has one rest
         # per train but the last); letters clear of the titles
         "xticklabels": {**{k: ["1", "2", "3"] for k in "cdefg"},
@@ -205,14 +213,24 @@ MOSAICS = {
         # Preprint Fig 8: A is the chamber images; B–E run down each column
         "panel_letters": {"a": "B", "c": "C", "b": "D", "d": "E"},
         "panel_label_x": {"b": -0.05, "d": -0.05},
-        "legend_loc": {"b": "upper right", "d": "upper right"},
+        "legend_loc": {"a": "upper left", "b": "upper right", "d": "upper right"},
+        # Headroom so B's legend clears the full-frame-rate peaks
+        "ylims": {"a": (-0.05, 0.6)},
         "ylabels": {
             "a": "fluorescence", "b": "fluorescence",
             "c": "fluorescence", "d": "fluorescence",
         },
+        # C2C12 traces keep every frame (not cadence-thinned): display only,
+        # the responders are still called on the thinned recording
+        "cadence_note": (
+            "Traces B and D keep every frame (not thinned to train 1's frame "
+            "pattern); responders were identified on the thinned recording "
+            "(see Methods)."),
         "cells": {
-            "a": ("dff_mean_pooled_responders", {}, "c2c12_dmso_09APR26"),
-            "b": ("average_peak_responders_stim8", {}, "c2c12_dmso_09APR26"),
+            "a": ("dff_mean_pooled_responders_unthinned", {},
+                  "c2c12_dmso_09APR26"),
+            "b": ("average_peak_responders_stim8_unthinned", {},
+                  "c2c12_dmso_09APR26"),
             "c": ("dff_mean_pooled_responders", {}, "pc3_dmso_23MAR26"),
             "d": ("average_peak_responders_stim8", {}, "pc3_dmso_23MAR26"),
         },
@@ -245,6 +263,7 @@ MOSAICS = {
             ["c", ".", "d"],
         ],
         "figsize": (PLOT_PARAMS["width_full"], 4.0),
+        "experiments": ["nrk_acid_13APR26"],
         "gridspec_kw": {"width_ratios": [1.0, 0.25, 1.0]},
         # Preprint Fig 9: A–B are schematics; Pair 1 (chambers A, B) is C–D,
         # Pair 2 (chambers C, D) is E–F
@@ -268,6 +287,16 @@ MOSAICS = {
         ],
         "figsize": (PLOT_PARAMS["width_full"], 9.0),
         "experiments": ["nrk_acid_13APR26"],
+        "titles": {
+            "a": "Single cell fluorescence: chamber A",
+            "c": "Single cell fluorescence: chamber C",
+            "e": "Single cell fluorescence: chamber B",
+            "g": "Single cell fluorescence: chamber D",
+        },
+        "ylabels": {
+            "a": "fluorescence (dF/F₀)", "c": "fluorescence (dF/F₀)",
+            "e": "fluorescence (dF/F₀)", "g": "fluorescence (dF/F₀)",
+        },
         "legend_loc": {
             "a": "lower right", "c": "lower right",
             "e": "lower right", "g": "lower right",

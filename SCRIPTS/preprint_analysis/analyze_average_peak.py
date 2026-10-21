@@ -6,7 +6,8 @@ segment to stimulus #STIM8_INDEX — the dF/F0 trace from the stimulus onset to
 ``SEGMENT_MINUTES`` (10 min) later, the DMSO inter-stimulus interval — is
 pooled across channels and resampled onto a common 0-10 min grid. This step
 writes only the RAW stacked segments the average-peak figure displays
-(``stim8_stacked``); the coverage clip and mean ± SEM are render-side.
+(``stim8_stacked``, plus ``stim8_stacked_unthinned`` over every frame for
+cadence-thinned experiments); the coverage clip and mean ± SEM are render-side.
 """
 
 import os
@@ -35,7 +36,8 @@ STIM8_INDEX = 8
 
 
 def _channel_peak_segments(state, exp_name, ch, cfg, grid, *,
-                           responder_mask, stim_indices):
+                           responder_mask, stim_indices,
+                           lum_key="corrected_lum"):
     """Resampled dF/F0 peak segments for one channel.
 
     Returns a list with one ``(n_cells, GRID_POINTS)`` array per stimulus —
@@ -46,12 +48,11 @@ def _channel_peak_segments(state, exp_name, ch, cfg, grid, *,
 
     ``responder_mask`` (aligned to the corrected-lum ``CellID`` order) filters
     the segments to responder cells; ``stim_indices`` (0-based stimulus
-    indices) restricts the result to those stimuli.
+    indices) restricts the result to those stimuli. ``lum_key`` picks the
+    state's fluorescence (``corrected_lum_unthinned`` keeps every frame).
     """
     stim_frames = cfg["stim_frames"][ch]
-    df = lum_dict_to_df(
-        state["corrected_lum"][exp_name][ch]
-    ).set_index("CellID")
+    df = lum_dict_to_df(state[lum_key][exp_name][ch]).set_index("CellID")
     frame_cols = sorted(
         [c for c in df.columns if str(c).startswith("f")],
         key=lambda c: int(str(c).lstrip("f")),
@@ -92,7 +93,8 @@ def _channel_peak_segments(state, exp_name, ch, cfg, grid, *,
     return segments
 
 
-def _pooled_stim8_segments(state, exp_name, cfg, grid, responder_masks):
+def _pooled_stim8_segments(state, exp_name, cfg, grid, responder_masks,
+                           lum_key="corrected_lum"):
     """Responder dF/F0 segments for stimulus ``STIM8_INDEX``, pooled per channel.
 
     Returns a stacked ``(n_segments, GRID_POINTS)`` array — one row per
@@ -108,6 +110,7 @@ def _pooled_stim8_segments(state, exp_name, cfg, grid, responder_masks):
             _channel_peak_segments(
                 state, exp_name, ch, cfg, grid,
                 responder_mask=ch_mask, stim_indices=(STIM8_INDEX - 1,),
+                lum_key=lum_key,
             )
         )
     if not rows:
@@ -144,6 +147,12 @@ def analyze(experiments, state):
             "stim8_stacked": stim8_stacked,
             "n_channels": int(len(cfg["channels"])),
         }
+        # Cadence-thinned experiments: the same segments at every frame too
+        # (Fig 8 trace, display only)
+        if exp_name in state.get("corrected_lum_unthinned", {}):
+            data["stim8_stacked_unthinned"] = _pooled_stim8_segments(
+                state, exp_name, cfg, grid, responder_masks,
+                lum_key="corrected_lum_unthinned")
         meta = {
             "cell_line": cell_line_label(exp_name),
             "exp_name": exp_name,

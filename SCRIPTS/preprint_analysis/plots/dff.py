@@ -133,6 +133,11 @@ def iter_figures(blob, exp_name):
             yield ("dff_mean_pooled_responders", pooled,
                    {"exp_name": exp_name, "cell_line": cell_line,
                     "n_total": pooled["n_total_responders"]})
+        unthinned = data.get("pooled_unthinned")
+        if unthinned is not None and unthinned["mean_responders"] is not None:
+            yield ("dff_mean_pooled_responders_unthinned", unthinned,
+                   {"exp_name": exp_name, "cell_line": cell_line,
+                    "n_total": unthinned["n_total_responders"]})
         if not extra:
             return
         per_ch_str = ", ".join(f"{ch}: {n}" for ch, n in pooled["per_channel_counts"])

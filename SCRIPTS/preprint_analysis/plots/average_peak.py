@@ -3,7 +3,8 @@
 For each DMSO experiment the responder cells' stim-#8 response segments — the
 dF/F0 trace from the stimulus onset to 10 min later (the inter-stimulus
 interval) — are pooled across channels, resampled onto a 0-10 min grid, and
-drawn as the mean ± 3 SEM (``average_peak_responders_stim8``).
+drawn as the mean ± 3 SEM (``average_peak_responders_stim8``; cadence-thinned
+experiments also get ``..._unthinned``, drawn over every frame).
 
 The analysis layer caches the RAW stacked segments; the low-coverage tail clip
 (``MIN_COVERAGE_FRAC``) and the mean ± SEM are applied HERE via
@@ -98,3 +99,12 @@ def iter_figures(blob, exp_name):
          "n_channels": n_channels,
          "n_seg": int(stim8_stacked.shape[0])},
     )
+    unthinned = data.get("stim8_stacked_unthinned")
+    if unthinned is not None:
+        yield (
+            "average_peak_responders_stim8_unthinned",
+            {"grid": grid, "stacked": unthinned},
+            {"exp_name": exp_name, "cell_line": cell_line,
+             "n_channels": n_channels,
+             "n_seg": int(unthinned.shape[0])},
+        )

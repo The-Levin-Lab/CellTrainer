@@ -43,6 +43,14 @@ _add("dff_mean_pooled_responders", FigureSpec(
     xlabel="time (min)", ylabel="fluorescence",
     legend={"sem": "±1 SEM", "mean": "Pooled mean ({n_total} cells)"},
 ))
+# Cadence-thinned experiments, every frame kept (Fig 8 trace, display only)
+_add("dff_mean_pooled_responders_unthinned", FigureSpec(
+    id="dff_mean_pooled_responders_unthinned", analysis="dff",
+    scope="experiment", render=_dff.render_dff_mean_pooled,
+    title="Mean fluorescence of responder cells ({cell_line})",
+    xlabel="time (min)", ylabel="fluorescence",
+    legend={"sem": "±1 SEM", "mean": "Pooled mean ({n_total} cells)"},
+))
 # Exploratory: experiments with "exploratory_figures" only
 _add("dff_pooled_traces", FigureSpec(
     id="dff_pooled_traces", analysis="dff", scope="experiment",
@@ -54,15 +62,26 @@ _add("dff_pooled_traces", FigureSpec(
 
 
 # =============================================================================
-# PCA  (plots/clustering.py)
+# Clustering — PCA + UMAP  (plots/clustering.py)
 # =============================================================================
+_SUP_CLUSTERING = "{exp_name} / {ch_label} — PCA + UMAP (no clustering, n={n_cells})"
+_LEGEND_CLUSTERING = {"responders": "Responders", "non_responders": "Non-responders"}
+
 _add("pooled_pca_only", FigureSpec(
     id="pooled_pca_only", analysis="clustering", scope="experiment",
     render=_clustering.render_pca_only,
     title="PCA: PC1 vs PC2",
     xlabel="PC 1 ({evr0_pct:.1f}% var)", ylabel="PC 2 ({evr1_pct:.1f}% var)",
-    suptitle="{exp_name} / {ch_label} — PCA (no clustering, n={n_cells})",
-    legend={"responders": "Responders", "non_responders": "Non-responders"},
+    suptitle=_SUP_CLUSTERING,
+    legend=_LEGEND_CLUSTERING,
+))
+_add("pooled_umap_only", FigureSpec(
+    id="pooled_umap_only", analysis="clustering", scope="experiment",
+    render=_clustering.render_umap_only,
+    title="UMAP embedding",
+    xlabel="UMAP 1", ylabel="UMAP 2",
+    suptitle=_SUP_CLUSTERING,
+    legend=_LEGEND_CLUSTERING,
 ))
 
 
@@ -71,6 +90,15 @@ _add("pooled_pca_only", FigureSpec(
 # =============================================================================
 _add("average_peak_responders_stim8", FigureSpec(
     id="average_peak_responders_stim8", analysis="average_peak",
+    scope="experiment", render=_avg.render_average_peak_stim8,
+    title="Mean response to stimulus #8 ({cell_line})",
+    xlabel="Time since stimulus onset (min)", ylabel="dF/F₀",
+    legend={"band": "Mean ± 3 SEM",
+            "mean": "Average peak (n={n_seg} responders)"},
+))
+# Cadence-thinned experiments, every frame kept (Fig 8 trace, display only)
+_add("average_peak_responders_stim8_unthinned", FigureSpec(
+    id="average_peak_responders_stim8_unthinned", analysis="average_peak",
     scope="experiment", render=_avg.render_average_peak_stim8,
     title="Mean response to stimulus #8 ({cell_line})",
     xlabel="Time since stimulus onset (min)", ylabel="dF/F₀",

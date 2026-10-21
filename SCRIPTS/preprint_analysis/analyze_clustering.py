@@ -1,51 +1,46 @@
 #!/usr/bin/env python3
 """Clustering analysis (no plotting) → analysis_cache/<exp>/clustering.pkl.
 
-Computes the figure-ready intermediates the PCA figure displays: a
-pooled-across-channels PCA (no clustering / no coloring).
+Computes the figure-ready intermediates the clustering figures display: a
+pooled-across-channels PCA + UMAP embedding (no clustering).
 
-Per experiment, traces are z-scored per cell, then PCA (same ``n_components``
-logic as the source script) is fit.
+Per experiment, each channel's traces are resampled onto the first channel's
+frame minutes, so the pooled columns are times, not frame positions. Traces
+are z-scored per cell, then PCA (same ``n_components`` logic as the source
+script) and UMAP on the PCA scores (``random_state=0``, same
+``n_neighbors``/``min_dist``) are fit. The 2-D UMAP embedding is cached so the
+figures are frozen against the installed umap version.
 
 The matplotlib rendering lives in ``plots/clustering.py``; this script writes
-only numbers. The PCA math is verbatim from the original ``clustering.py``.
+only numbers. The PCA/UMAP math is verbatim from the original ``clustering.py``.
 """
 
 import os
 import sys
 
 import numpy as np
+import umap
 from sklearn.decomposition import PCA
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common.cli import parse_args
 from common.io_paths import save_analysis_cache
 from common.pipeline import prepare_state
-from common.time_axis import frames_to_min
+from common.time_axis import frames_to_min, resample_rows, shared_minutes
 
 sys.path.insert(0, "SCRIPTS/core_pipeline")
 from io_utils import lum_dict_to_df   
 
 
 def _compute_clustering_embeddings(state, exp_name, ch, random_state=0,
-                                   n_pca_max=20):
-    """Z-score per cell, run PCA. Returns None if too few cells.
+                                   n_pca_max=20, n_neighbors=15):
+    """Z-score per cell, run PCA + UMAP. Returns None if too few cells.
 
     Verbatim port of the source ``clustering.py`` math (minus the matplotlib).
     """
     pooled = isinstance(ch, (list, tuple))
     channels = list(ch) if pooled else [ch]
     ref_ch = channels[0]
-
-    df_ref = lum_dict_to_df(
-        state["corrected_lum"][exp_name][ref_ch]
-    ).set_index("CellID")
-    ref_frame_cols = sorted(
-        [c for c in df_ref.columns if str(c).startswith("f")],
-        key=lambda c: int(str(c).lstrip("f")),
-    )
-    frame_nums = np.array([int(str(c).lstrip("f")) for c in ref_frame_cols])
-    frame_min = frames_to_min(state, exp_name, ref_ch, frame_nums)
 
     per_channel_cols = []
     for c in channels:
@@ -56,20 +51,16 @@ def _compute_clustering_embeddings(state, exp_name, ch, random_state=0,
             [k for k in df_c.columns if str(k).startswith("f")],
             key=lambda k: int(str(k).lstrip("f")),
         )
-        per_channel_cols.append((df_c, cols_c, c))
-    n_common = min(len(cols_c) for _, cols_c, _ in per_channel_cols)
-    if pooled and any(len(cols_c) != n_common for _, cols_c, _ in per_channel_cols):
-        print(
-            f"  {exp_name}: pooled clustering — channel frame counts "
-            f"{[len(cols_c) for _, cols_c, _ in per_channel_cols]} differ; "
-            f"truncating to common length {n_common}."
-        )
-        frame_nums = frame_nums[:n_common]
-        frame_min = frame_min[:n_common]
+        nums_c = np.array([int(str(k).lstrip("f")) for k in cols_c])
+        per_channel_cols.append(
+            (df_c, cols_c, frames_to_min(state, exp_name, c, nums_c), c))
+    # Channels are matched by time: each is resampled onto the first
+    # channel's frame minutes (the frames kept differ between channels)
+    frame_min = shared_minutes([mins_c for _, _, mins_c, _ in per_channel_cols])
     matrices = []
     cell_ids_initial = []
-    for df_c, cols_c, c in per_channel_cols:
-        matrices.append(df_c[cols_c[:n_common]].values.astype(float))
+    for df_c, cols_c, mins_c, c in per_channel_cols:
+        matrices.append(resample_rows(df_c[cols_c].values, mins_c, frame_min))
         cell_ids_initial.extend((c, cid) for cid in df_c.index.tolist())
     X_raw = np.vstack(matrices)
     row_all_nan = np.isnan(X_raw).all(axis=1)
@@ -103,9 +94,19 @@ def _compute_clustering_embeddings(state, exp_name, ch, random_state=0,
     pcs = pca.fit_transform(X_z)
     evr = pca.explained_variance_ratio_
 
+    nn = int(min(n_neighbors, max(2, n_cells - 1)))
+    reducer = umap.UMAP(
+        n_components=2,
+        n_neighbors=nn,
+        min_dist=0.1,
+        random_state=random_state,
+    )
+    embedding = reducer.fit_transform(pcs)
+
     return {
         "pcs": np.asarray(pcs, dtype=float),
         "evr": np.asarray(evr, dtype=float),
+        "embedding": np.asarray(embedding, dtype=float),
         "n_pca": int(n_pca),
         "n_cells": int(n_cells),
         "ref_ch": ref_ch,
@@ -115,7 +116,7 @@ def _compute_clustering_embeddings(state, exp_name, ch, random_state=0,
 
 
 def analyze(experiments, state, *, random_state=0):
-    """Compute + cache one pooled PCA bundle per experiment."""
+    """Compute + cache one pooled PCA/UMAP bundle per experiment."""
     for exp_name, cfg in experiments.items():
         channels = cfg["channels"]
         if not channels:

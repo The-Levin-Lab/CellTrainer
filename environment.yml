@@ -20,6 +20,7 @@ dependencies:
   - pip
   - pip:
       - msgpack==1.1.2
+      - umap-learn==0.5.7
       # Segmentation (Stage 1)
       - cellpose==4.0.6
       # Optional, instrument side: preprocess_gui.py (napari/Qt, deprecated).

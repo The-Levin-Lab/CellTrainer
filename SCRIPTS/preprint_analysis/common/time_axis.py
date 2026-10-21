@@ -154,6 +154,27 @@ def frames_to_min(state, exp_name, ch, frames):
     return np.interp(fi, known_frames, known_minutes)
 
 
+def shared_minutes(minutes_by_ch):
+    """The first channel's frame minutes that lie inside every channel's span:
+    the common time axis for pooling cells across channels."""
+    lo = max(m[0] for m in minutes_by_ch)
+    hi = min(m[-1] for m in minutes_by_ch)
+    ref = np.asarray(minutes_by_ch[0], dtype=float)
+    return ref[(ref >= lo) & (ref <= hi)]
+
+
+def resample_rows(mat, minutes, grid):
+    """Linearly resample each row of ``mat`` (columns sampled at ``minutes``)
+    onto ``grid``. A grid point at a column's own minute keeps that value
+    exactly; a point between two columns where either is NaN, or outside
+    ``minutes``, is NaN."""
+    mat = np.asarray(mat, dtype=float)
+    out = np.empty((mat.shape[0], len(grid)))
+    for i, row in enumerate(mat):
+        out[i] = np.interp(grid, minutes, row, left=np.nan, right=np.nan)
+    return out
+
+
 def _median_minutes_per_frame(known_frames, known_minutes):
     """Median physical interval (minutes) between consecutive frames."""
     df = np.diff(np.asarray(known_frames, dtype=float))

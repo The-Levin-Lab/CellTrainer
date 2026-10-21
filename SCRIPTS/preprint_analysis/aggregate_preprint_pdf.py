@@ -6,7 +6,7 @@ single, organized multi-page PDF.
 Layout
 ------
 - One cover page per experiment.
-- Per-experiment "overview" section: pooled traces, PCA, average peak,
+- Per-experiment "overview" section: pooled traces, PCA, UMAP, average peak,
   pooled corr_vs_dist, response violin.
 - Per-channel section: dff, corr_vs_dist, hw_lum_log.
 
@@ -36,6 +36,7 @@ OVERVIEW_ORDER = [
     "dff_pooled_traces",
     "dff_mean_pooled_responders",
     "pooled_pca_only",
+    "pooled_umap_only",
     "average_peak_responders_stim8",
     "corr_vs_dist_combined_pearson",
     "pooled_response_violin_height_dff",
@@ -57,6 +58,7 @@ CATEGORY_LABELS = {
     "dff_pooled_traces": "dF/F0 traces pooled across channels (all cells) + mean",
     "dff_mean_pooled_responders": "Mean dF/F0 — responders, pooled across channels",
     "pooled_pca_only": "PCA scatter (PC1 vs PC2, no clustering)",
+    "pooled_umap_only": "UMAP embedding (no clustering)",
     "average_peak_responders_stim8": (
         "Average response peak — stimulus #8 only, responders"
     ),

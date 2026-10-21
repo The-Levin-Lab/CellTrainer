@@ -1,12 +1,13 @@
-"""Render function for the PCA figure (reads analysis_cache/<exp>/clustering.pkl).
+"""Render functions for the clustering figures (reads analysis_cache/<exp>/clustering.pkl).
 
-``pooled_pca_only`` (PC1 vs PC2) draws the pooled-across-channels PCA scores
-(no clustering), responders in blue over gray non-responders. The responder
-mask comes from analysis_cache/<exp>/responders.pkl, matched on (channel,
-CellID); without that cache every point is one color. Label/title/suptitle text lives
-centrally in ``figures_spec.py``; the render function pulls it from the passed
-``spec``. No recompute happens here — the cached PCA scores are plotted
-directly.
+Two standalone single-axis figures: ``pooled_pca_only`` (PC1 vs PC2) and
+``pooled_umap_only`` (UMAP1 vs UMAP2). Both draw the pooled-across-channels
+embedding (no clustering), responders in blue over gray non-responders. The
+responder mask comes from analysis_cache/<exp>/responders.pkl, matched on
+(channel, CellID); without that cache every point is one color.
+Label/title/suptitle text lives centrally in ``figures_spec.py``; the render
+functions pull it from the passed ``spec``. No recompute happens here — the
+cached PCA scores and frozen UMAP embedding are plotted directly.
 """
 import numpy as np
 
@@ -24,28 +25,27 @@ from plots.correlation_distance import PAIR_CLASS_COLORS
 NAME = "clustering"
 
 
-def render_pca_only(ax, payload, spec, *, fill):
-    """PCA scatter: PC1 vs PC2 (pooled across channels, no clustering).
+def _scatter(ax, xy, payload, spec, fill):
+    """Shared embedding scatter (PCA or UMAP), one point per cell.
 
-    With ``payload["responder_mask"]`` (one bool per row of ``pcs``) the
+    With ``payload["responder_mask"]`` (one bool per row of ``xy``) the
     responders are drawn in blue over the gray non-responders, matching the
     pair colors of the correlation-vs-distance panel.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
-    pcs = payload["pcs"]
     mask = payload.get("responder_mask")
     size = P["scatter_size"] * 1.4
     style = dict(edgecolors="none", rasterized=True)
     if mask is None:
-        ax.scatter(pcs[:, 0], pcs[:, 1], color=P["pca_scatter_color"],
+        ax.scatter(xy[:, 0], xy[:, 1], color=P["pca_scatter_color"],
                    alpha=P["scatter_alpha"], s=size, **style)
     else:
-        ax.scatter(pcs[~mask, 0], pcs[~mask, 1], color=PAIR_CLASS_COLORS["NN"],
+        ax.scatter(xy[~mask, 0], xy[~mask, 1], color=PAIR_CLASS_COLORS["NN"],
                    alpha=P["scatter_alpha"], s=size, zorder=1,
                    label=legend_text(spec, "non_responders", fill), **style)
         # Responders a bit larger so they stand out of the gray cloud
-        ax.scatter(pcs[mask, 0], pcs[mask, 1], color=PAIR_CLASS_COLORS["RR"],
+        ax.scatter(xy[mask, 0], xy[mask, 1], color=PAIR_CLASS_COLORS["RR"],
                    alpha=0.85, s=size * 2, zorder=2,
                    label=legend_text(spec, "responders", fill), **style)
         # Responders listed first, though drawn last (on top)
@@ -58,8 +58,18 @@ def render_pca_only(ax, payload, spec, *, fill):
                  fontweight=P["title_fontweight"])
 
 
+def render_pca_only(ax, payload, spec, *, fill):
+    """PCA scatter: PC1 vs PC2 (pooled across channels, no clustering)."""
+    _scatter(ax, payload["pcs"], payload, spec, fill)
+
+
+def render_umap_only(ax, payload, spec, *, fill):
+    """UMAP scatter: UMAP1 vs UMAP2 (the frozen, cached embedding)."""
+    _scatter(ax, payload["embedding"], payload, spec, fill)
+
+
 def iter_figures(blob, exp_name):
-    """Yield ``(spec_key, payload, fill)`` for the PCA figure."""
+    """Yield ``(spec_key, payload, fill)`` for the two clustering figures."""
     data = blob["data"]
     meta = blob["meta"]
 
@@ -71,11 +81,13 @@ def iter_figures(blob, exp_name):
         "evr1_pct": (0.0 if meta.get("evr1_pct") is None else meta["evr1_pct"]),
     }
 
-    payload = {"pcs": data["pcs"],
-               "responder_mask": _responder_mask(exp_name, data["cell_ids"])}
-    if payload["responder_mask"] is not None:
-        fill["n_responders"] = int(payload["responder_mask"].sum())
-    yield ("pooled_pca_only", payload, fill)
+    mask = _responder_mask(exp_name, data["cell_ids"])
+    if mask is not None:
+        fill["n_responders"] = int(mask.sum())
+    yield ("pooled_pca_only", {"pcs": data["pcs"], "responder_mask": mask},
+           dict(fill))
+    yield ("pooled_umap_only",
+           {"embedding": data["embedding"], "responder_mask": mask}, dict(fill))
 
 
 def _responder_mask(exp_name, cell_ids):

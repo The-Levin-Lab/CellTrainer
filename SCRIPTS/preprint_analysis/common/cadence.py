@@ -94,13 +94,17 @@ def thin_to_train1_cadence(experiments, state):
 
     Frames leave ``corrected_lum`` and ``traj_by_channel``. Frame numbers, and
     so the minute lookups and the response window in frames, are unchanged;
-    ``bg_trace`` and ``frame_counts`` keep the full recording.
+    ``bg_trace`` and ``frame_counts`` keep the full recording. Every frame is
+    kept in ``corrected_lum_unthinned[exp][ch]`` for display-only traces.
     """
     for exp_name, cfg in experiments.items():
         if not cfg.get("cadence_match"):
             continue
         for ch in cfg["channels"]:
             lum = state["corrected_lum"][exp_name][ch]
+            state.setdefault("corrected_lum_unthinned", {}).setdefault(
+                exp_name, {})[ch] = {cid: dict(per_cell)
+                                     for cid, per_cell in lum.items()}
             frames = np.array(sorted({int(k[1:]) for per_cell in lum.values()
                                       for k in per_cell}))
             mins = np.asarray(frames_to_min(state, exp_name, ch, frames), dtype=float)
