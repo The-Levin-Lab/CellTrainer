@@ -47,8 +47,8 @@ _SPLIT_MEDIAN_WIDTH = 0.22
 _SPLIT_SCATTER_X = (0.03, 0.2)
 _SPLIT_SCATTER_SIZE = 2
 # Log-axis floor; heights at or below 0 cannot be placed on a log axis
-_SPLIT_LOG_YMIN = 1e-3
-_SPLIT_LOG_HEADROOM = 7
+_SPLIT_LOG_YMIN = 1e-4
+_SPLIT_LOG_HEADROOM = 20
 
 
 def render_violin(ax, payload, spec, *, fill):

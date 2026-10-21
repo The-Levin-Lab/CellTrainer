@@ -240,17 +240,14 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
     if merged_classes is not None and any(
         np.asarray(m).any() for m in merged_classes.values()
     ):
-        # Non-responder (NN) pairs: gray scatter only, no fit line
-        nn_mask = merged_classes.get("NN")
-        if nn_mask is not None and nn_mask.any():
-            valid = nn_mask & ~np.isnan(dists) & ~np.isnan(corrs)
-            n_nn = int(valid.sum())
-            if n_nn > 0:
-                ax.scatter(
-                    dists[valid], corrs[valid],
-                    color=PAIR_CLASS_COLORS["NN"], alpha=0.20, s=2,  # = split-violin dots
-                    edgecolors="none", zorder=1, rasterized=True,
-                )
+        # Every pair (RR + NN + RN): gray scatter only, no fit line
+        valid = ~np.isnan(dists) & ~np.isnan(corrs)
+        if valid.any():
+            ax.scatter(
+                dists[valid], corrs[valid],
+                color=PAIR_CLASS_COLORS["NN"], alpha=0.20, s=2,  # = split-violin dots
+                edgecolors="none", zorder=1, rasterized=True,
+            )
         # Responder × responder (RR) pairs: blue scatter + fit line + band,
         # points larger than the NN ones so they stand out of the gray cloud
         rr_mask = merged_classes.get("RR")

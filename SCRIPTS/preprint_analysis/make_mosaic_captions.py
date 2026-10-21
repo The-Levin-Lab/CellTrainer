@@ -203,11 +203,10 @@ def _facts_corr_combined(payload, fill, spec):
             f"{_fmt_p_mantel(p_all['p_value'])} (n = {p_all['n']} channels, "
             f"mean per-channel r = {p_all['mean_r']:.3f})."
         )
-    if pc.get("NN") is not None:
-        n_nn = _n_valid(pc["NN"], d, c)
-        if n_nn:
-            facts.append(
-                f"Gray points = non-responder pairs ({n_nn}), no fit line.")
+    n_pairs = _n_valid(np.ones(len(d), dtype=bool), d, c)
+    facts.append(
+        f"Gray points = all cell pairs ({n_pairs}), no fit line of their own; "
+        "responder pairs are drawn over them in blue.")
     facts.append("Shaded band around each fit line = ±3 SEM.")
     return "Pearson r vs distance (pooled)", facts
 
