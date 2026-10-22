@@ -70,8 +70,9 @@ _LEGEND_CLUSTERING = {"responders": "Responders", "non_responders": "Non-respond
 _add("pooled_pca_only", FigureSpec(
     id="pooled_pca_only", analysis="clustering", scope="experiment",
     render=_clustering.render_pca_only,
-    title="PCA: PC1 vs PC2",
-    xlabel="PC 1 ({evr0_pct:.1f}% var)", ylabel="PC 2 ({evr1_pct:.1f}% var)",
+    title="PCA: PC1 vs. PC2",
+    xlabel="PC1 ({evr0_pct:.1f}% of variance)",
+    ylabel="PC2 ({evr1_pct:.1f}% of variance)",
     suptitle=_SUP_CLUSTERING,
     legend=_LEGEND_CLUSTERING,
 ))
@@ -93,8 +94,8 @@ _add("average_peak_responders_stim8", FigureSpec(
     scope="experiment", render=_avg.render_average_peak_stim8,
     title="Mean response to stimulus #8 ({cell_line})",
     xlabel="Time since stimulus onset (min)", ylabel="Fluorescence (ΔF/F₀)",
-    legend={"band": "Mean ± 3 SEM",
-            "mean": "Average peak (n={n_seg} responders)"},
+    legend={"band": "±1 SEM",
+            "mean": "Average peak (n = {n_seg} responders)"},
 ))
 # Cadence-thinned experiments, every frame kept (Fig 8 trace, display only)
 _add("average_peak_responders_stim8_unthinned", FigureSpec(
@@ -102,8 +103,8 @@ _add("average_peak_responders_stim8_unthinned", FigureSpec(
     scope="experiment", render=_avg.render_average_peak_stim8,
     title="Mean response to stimulus #8 ({cell_line})",
     xlabel="Time since stimulus onset (min)", ylabel="Fluorescence (ΔF/F₀)",
-    legend={"band": "Mean ± 3 SEM",
-            "mean": "Average peak (n={n_seg} responders)"},
+    legend={"band": "±1 SEM",
+            "mean": "Average peak (n = {n_seg} responders)"},
 ))
 
 
@@ -156,7 +157,7 @@ _add("response_violin_split", FigureSpec(
 # =============================================================================
 # Train means reuse the preprint-v1 Figure 6D renderer (plots/response_violins.py)
 _SUP_TRAIN_DYN = "{exp_name} ({cells_label}) — cadence-matched trains, mean ± SEM over cells"
-_LEGEND_TRAIN_DYN = {"rep": "Rep {rep_num}", "chance": "No trend"}
+_LEGEND_TRAIN_DYN = {"rep": "Chamber {rep_letter}", "chance": "No trend"}
 
 _add("train_dyn_height", FigureSpec(
     id="train_dynamics_height{subset_suffix}", analysis="train_dynamics",
@@ -199,7 +200,7 @@ _add("train_dyn_anticipation", FigureSpec(
     title="Anticipation",
     xlabel="Rest after train", ylabel="Rest z-score 10 min after last peak",
     suptitle=_SUP_TRAIN_DYN,
-    legend={"rep": "Rep {rep_num}", "chance": "Rest mean"},
+    legend={"rep": "Chamber {rep_letter}", "chance": "Rest mean"},
 ))
 for _measure, _title, _ylabel, _render in (
     ("height", "Height", "Response height (ΔF/F₀, max − baseline)",
@@ -220,7 +221,7 @@ for _measure, _title, _xlabel, _ylabel, _legend in (
     ("net_width", "Net width", "Stimulus train", "New width maxima − minima per train",
      _LEGEND_TRAIN_DYN),
     ("anticipation", "Anticipation", "Rest after train", "Rest z-score 10 min after last peak",
-     {"rep": "Rep {rep_num}", "chance": "Rest mean"}),
+     {"rep": "Chamber {rep_letter}", "chance": "Rest mean"}),
 ):
     _add(f"train_dyn_{_measure}_bars", FigureSpec(
         id=f"train_dynamics_{_measure}_bars{{subset_suffix}}", analysis="train_dynamics",
@@ -233,14 +234,14 @@ _add("train_dyn_pulse_wells", FigureSpec(
     scope="experiment", render=_train_dyn.render_pulse_profile,
     title="Height per pulse",
     xlabel="Pulse within train", ylabel="Response height (ΔF/F₀, max − baseline)",
-    suptitle=_SUP_TRAIN_DYN, legend={"line": "Rep {rep_num}"},
+    suptitle=_SUP_TRAIN_DYN, legend={"line": "Chamber {rep_letter}"},
 ))
 _add("train_dyn_pulse_wells_width", FigureSpec(
     id="train_dynamics_pulse_profile_wells_width{subset_suffix}", analysis="train_dynamics",
     scope="experiment", render=_train_dyn.render_pulse_profile,
     title="Width per pulse",
     xlabel="Pulse within train", ylabel="Response width (min)",
-    suptitle=_SUP_TRAIN_DYN, legend={"line": "Rep {rep_num}"},
+    suptitle=_SUP_TRAIN_DYN, legend={"line": "Chamber {rep_letter}"},
 ))
 _add("train_dyn_pulse_mean", FigureSpec(
     id="train_dynamics_pulse_profile_mean{subset_suffix}", analysis="train_dynamics",

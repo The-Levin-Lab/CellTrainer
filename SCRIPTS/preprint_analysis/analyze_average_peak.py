@@ -4,10 +4,12 @@
 DMSO experiments only. For each DMSO experiment the responder cells' response
 segment to stimulus #STIM8_INDEX — the dF/F0 trace from the stimulus onset to
 ``SEGMENT_MINUTES`` (10 min) later, the DMSO inter-stimulus interval — is
-pooled across channels by frame position after onset (no resampling). This
-step writes only the RAW stacked segments the average-peak figure displays
-(``stim8_stacked``, plus ``stim8_stacked_unthinned`` over every frame for
-cadence-thinned experiments); the coverage clip and mean ± SEM are render-side.
+pooled across channels by frame position after onset (no resampling), or
+matched by time when the channels' frames do not line up (cadence-thinned
+C2C12). This step writes only the RAW stacked segments the average-peak
+figure displays (``stim8_stacked``, plus ``stim8_stacked_unthinned`` over
+every frame for cadence-thinned experiments); the coverage clip and mean ± SEM
+are render-side.
 """
 
 import os
@@ -22,7 +24,7 @@ from common.config import cell_line_label
 from common.io_paths import save_analysis_cache
 from common.pipeline import prepare_state
 from common.stim_helpers import compute_f0_baseline
-from common.time_axis import frames_to_min
+from common.time_axis import frames_to_min, resample_rows, shared_minutes
 
 sys.path.insert(0, "SCRIPTS/core_pipeline")
 from io_utils import lum_dict_to_df   
@@ -32,10 +34,10 @@ from io_utils import lum_dict_to_df
 # (stims within a train are 10 min apart, so this is "until the next peak").
 SEGMENT_MINUTES = 10.0
 STIM8_INDEX = 8
-# Channels are pooled by frame position, so their frames since onset must line
-# up. The cadence-thinned C2C12 recording keeps each channel's own train-1
-# pattern (offsets up to ~43 s apart) and is not cached; every frame lines up
-# within ~1 s.
+# Channels are pooled by frame position when their frames since onset line up
+# (every frame does, within ~1 s). The cadence-thinned C2C12 recording keeps
+# each channel's own train-1 pattern (offsets up to ~43 s apart), so its
+# channels are matched by time instead.
 MAX_OFFSET_SPREAD_S = 5.0
 
 
@@ -95,10 +97,15 @@ def _pooled_stim8_segments(state, exp_name, cfg, responder_masks,
 
     Channels are stacked by frame position after onset, not resampled: column
     k is each segment's k-th frame since onset, NaN past a segment's end.
+    When those offsets spread by more than ``MAX_OFFSET_SPREAD_S``, the
+    channels are matched by time instead, as the pooled dF/F0 traces are: each
+    segment is linearly resampled onto the first one's minutes since onset,
+    over the span every segment covers.
     Returns ``(stacked, offset_min, spread_s)`` — the ``(n_segments,
-    n_frames)`` array, each column's median minutes since onset across
-    segments, and the largest across-segment spread of a column's offset in
-    seconds — or ``None`` when the stimulus is absent or has no responders.
+    n_frames)`` array, each column's minutes since onset (the median across
+    segments, or the shared time axis), and the largest across-segment spread
+    of a column's offset in seconds — or ``None`` when the stimulus is absent
+    or has no responders.
     """
     segs = []
     for ch in cfg["channels"]:
@@ -122,6 +129,10 @@ def _pooled_stim8_segments(state, exp_name, cfg, responder_masks,
         offsets.append(np.pad(off, (0, pad), constant_values=np.nan))
     offsets = np.vstack(offsets)
     spread_s = float(np.nanmax(np.nanmax(offsets, 0) - np.nanmin(offsets, 0))) * 60
+    if spread_s > MAX_OFFSET_SPREAD_S:
+        grid = shared_minutes([off for _, off in segs])
+        stacked = [resample_rows(seg, off, grid) for seg, off in segs]
+        return np.vstack(stacked), grid, spread_s
     return np.vstack(stacked), np.nanmedian(offsets, axis=0), spread_s
 
 
@@ -150,8 +161,7 @@ def analyze(experiments, state):
               f"≤ {spread_s:.1f} s across channels")
         if spread_s > MAX_OFFSET_SPREAD_S:
             print(f"  {exp_name}: frames do not line up across channels — "
-                  "segments not cached")
-            stim8_stacked = offset_min = None
+                  "matched by time")
 
         data = {
             "offset_min": offset_min,

@@ -116,9 +116,10 @@ def render_pulse_profile(ax, payload, spec, *, fill):
                 x[sl], means[li, sl], yerr=errs[li, sl], color=color,
                 linewidth=P["profile_lw"], marker="D",
                 markersize=P["profile_markersize"],
-                markeredgecolor="#222222", markeredgewidth=0.5,
+                markeredgecolor="#222222", markeredgewidth=1.0,
                 capsize=P["errorbar_capsize"] - 1, elinewidth=P["errorbar_lw"],
-                label=(legend_text(spec, "line", dict(fill, rep_num=li + 1))
+                label=(legend_text(spec, "line", dict(fill, rep_num=li + 1,
+                                                      rep_letter=chr(ord("A") + li)))
                        if t == 0 else None),
             )
             if t:
@@ -176,8 +177,9 @@ def render_train_superplot(ax, payload, spec, *, fill):
         ax.plot(train_x, row, color=colors[wi % len(colors)],
                 linewidth=P["profile_lw"], marker="D",
                 markersize=P["superplot_mean_markersize"],
-                markeredgecolor="#222222", markeredgewidth=0.6, zorder=3,
-                label=legend_text(spec, "rep", dict(fill, rep_num=wi + 1)))
+                markeredgecolor="#222222", markeredgewidth=1.0, zorder=3,
+                label=legend_text(spec, "rep", dict(fill, rep_num=wi + 1,
+                                                    rep_letter=chr(ord("A") + wi))))
     chance = payload.get("chance")
     if chance is not None:
         ax.axhline(chance, color=P["chance_color"], linestyle="--", linewidth=1.0,
@@ -213,10 +215,11 @@ def render_train_bars(ax, payload, spec, *, fill):
     for wi in range(n_wells):
         ax.bar(train_x + (wi - (n_wells - 1) / 2) * width, means[wi], width=width,
                yerr=sems[wi], color=colors[wi % len(colors)], edgecolor="#222222",
-               linewidth=0.5, zorder=2,
+               linewidth=1.0, zorder=2,
                error_kw=dict(ecolor="#222222", elinewidth=P["errorbar_lw"],
                              capsize=P["errorbar_capsize"] - 1),
-               label=legend_text(spec, "rep", dict(fill, rep_num=wi + 1)))
+               label=legend_text(spec, "rep", dict(fill, rep_num=wi + 1,
+                                                    rep_letter=chr(ord("A") + wi))))
     chance = payload.get("chance")
     if chance is not None:
         ax.axhline(chance, color=P["chance_color"], linestyle="--", linewidth=1.0,
@@ -260,7 +263,7 @@ def render_returns_stack(ax, payload, spec, *, fill):
     bottom = np.zeros(shares.shape[1])
     for (lo, hi, label), color, row in zip(RETURNS_BINS, P["returns_bin_colors"], shares):
         ax.bar(train_x, row, bottom=bottom, width=P["returns_bar_width"], color=color,
-               edgecolor="white", linewidth=0.6, zorder=2)
+               edgecolor="white", linewidth=1.0, zorder=2)
         ax.text(train_x[0], bottom[0] + row[0] / 2, label, ha="center", va="center",
                 fontsize=P["tick_fontsize"], color="white" if lo == 0 else "#222222")
         bottom += row
@@ -297,7 +300,7 @@ def render_within_train_curves(ax, payload, spec, *, fill):
             x, m_all[t], yerr=se_all[t], color=colors[t % len(colors)],
             linewidth=P["profile_lw"], marker="o",
             markersize=P["profile_markersize"] + 1,
-            markeredgecolor="#222222", markeredgewidth=0.5,
+            markeredgecolor="#222222", markeredgewidth=1.0,
             capsize=P["errorbar_capsize"], elinewidth=P["errorbar_lw"],
             label=legend_text(spec, "train", dict(fill, train_num=t + 1)), zorder=3,
         )

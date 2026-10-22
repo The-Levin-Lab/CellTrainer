@@ -17,6 +17,7 @@ text lives centrally in ``figures_spec.py``; these functions pull it from the
 passed ``spec``.
 """
 import matplotlib.patheffects as pe
+import matplotlib.ticker as mticker
 import numpy as np
 from scipy.stats import linregress
 
@@ -57,13 +58,19 @@ def _mantel_line_label(base, stat):
     return f"{base} (Mantel p = {_fmt_p(stat['p_value'])})"
 
 
+def _comma_thousands_xaxis(ax):
+    """Distance ticks with comma thousands separators (1,000), journal style."""
+    ax.xaxis.set_major_formatter(
+        mticker.FuncFormatter(lambda v, _: f"{v:,.0f}".replace("-", "\u2212")))
+
+
 # =============================================================================
 # Descriptive fit + scatter
 # =============================================================================
 def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
                          draw_scatter=True, legend_label=None, scatter_size=8,
                          outline=False, line_zorder=3):
-    """Fit a line on (dists, corrs); plot scatter + line + ±3 SEM band.
+    """Fit a line on (dists, corrs); plot scatter + line + ±1 SEM band.
 
     With ``outline`` the line gets a white halo so it reads over its own cloud.
 
@@ -105,7 +112,7 @@ def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
     if ssx > 0 and not np.isnan(rse):
         y_err = rse * np.sqrt(1 / len(xv) + (x_line - mean_x) ** 2 / ssx)
         ax.fill_between(
-            x_line, y_line - 3 * y_err, y_line + 3 * y_err,
+            x_line, y_line - y_err, y_line + y_err,
             color=color, alpha=0.10, zorder=1.5,
         )
 
@@ -215,6 +222,7 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
     )
 
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+    _comma_thousands_xaxis(ax)
     ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
                  fontweight=P["title_fontweight"])
@@ -282,6 +290,7 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
         )
 
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+    _comma_thousands_xaxis(ax)
     ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
                  fontweight=P["title_fontweight"])

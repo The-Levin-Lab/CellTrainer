@@ -68,7 +68,7 @@ def render_dff_mean_pooled(ax, payload, spec, *, fill):
     if payload["stim_aligned"]:
         draw_stim_spans(ax, payload["spans"], payload["stim_label"],
                         P["stim_color"], alpha=0.18)
-    ax.axhline(0, color="gray", lw=0.8, ls="--", alpha=0.5, zorder=1)
+    ax.axhline(0, color="gray", lw=1.0, ls="--", alpha=0.5, zorder=1)
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
@@ -91,7 +91,7 @@ def render_dff_pooled_traces(ax, payload, spec, *, fill):
     if payload["stim_aligned"]:
         draw_stim_spans(ax, payload["spans"], payload["stim_label"],
                         P["stim_color"], alpha=0.18)
-    ax.axhline(0, color="gray", lw=0.8, ls="--", alpha=0.5, zorder=1)
+    ax.axhline(0, color="gray", lw=1.0, ls="--", alpha=0.5, zorder=1)
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],

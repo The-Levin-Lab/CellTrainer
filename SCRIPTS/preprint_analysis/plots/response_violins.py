@@ -254,7 +254,7 @@ def render_split_violin(ax, payload, spec, *, fill):
             rx, means, linestyle="none", marker="D",
             markersize=P["profile_markersize"] + 1,
             markerfacecolor=P["split_mean_color"],
-            markeredgecolor="#222222", markeredgewidth=0.5, zorder=6,
+            markeredgecolor="#222222", markeredgewidth=1.0, zorder=6,
             label=legend_text(spec, "mean", fill),
         )
 
@@ -321,8 +321,9 @@ def render_train_means(ax, payload, spec, *, fill):
         style = dict(
             color=greens[ci % len(greens)],
             linewidth=2.4, marker="D", markersize=9,
-            markeredgecolor="#222222", markeredgewidth=0.7,
-            label=legend_text(spec, "rep", dict(fill, rep_num=ci + 1)),
+            markeredgecolor="#222222", markeredgewidth=1.0,
+            label=legend_text(spec, "rep", dict(fill, rep_num=ci + 1,
+                                                rep_letter=chr(ord("A") + ci))),
         )
         if sems is None:
             ax.plot(train_x, chan_means[ci], **style)

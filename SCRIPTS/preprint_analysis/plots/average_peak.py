@@ -2,8 +2,9 @@
 
 For each DMSO experiment the responder cells' stim-#8 response segments — the
 dF/F0 trace from the stimulus onset to 10 min later (the inter-stimulus
-interval) — are pooled across channels by frame position after onset and
-drawn as the mean ± 3 SEM (``average_peak_responders_stim8``; cadence-thinned
+interval) — are pooled across channels by frame position after onset (by
+time when the channels' frames do not line up, as in cadence-thinned C2C12)
+and drawn as the mean ± 1 SEM (``average_peak_responders_stim8``; cadence-thinned
 experiments also get ``..._unthinned``, drawn over every frame).
 
 The analysis layer caches the RAW stacked segments; the low-coverage tail clip
@@ -65,17 +66,17 @@ def _draw_mean_band(ax, offset_min, mean_peak, sem, color, *, sem_mult,
 
 
 def render_average_peak_stim8(ax, payload, spec, *, fill):
-    """Stim-#8 responder average-peak overlay (mean ± 3 SEM, line only)."""
+    """Stim-#8 responder average-peak overlay (mean ± 1 SEM, line only)."""
     P = PLOT_PARAMS
     clean_axes(ax)
     offset_min, mean_peak, sem = _mean_sem_clipped(
         payload["stacked"], payload["offset_min"])
     _draw_mean_band(
-        ax, offset_min, mean_peak, sem, P["pooled_mean_color"], sem_mult=3,
+        ax, offset_min, mean_peak, sem, P["pooled_mean_color"], sem_mult=1,
         mean_label=legend_text(spec, "mean", fill),
         band_label=legend_text(spec, "band", fill),
     )
-    ax.axhline(0, color="gray", lw=0.8, ls="--", alpha=0.5, zorder=1)
+    ax.axhline(0, color="gray", lw=1.0, ls="--", alpha=0.5, zorder=1)
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
@@ -90,7 +91,7 @@ def iter_figures(blob, exp_name):
     cell_line = meta["cell_line"]
     n_channels = data["n_channels"]
 
-    # None when the channels' frames since onset do not line up (thinned C2C12)
+    # None in caches written before thinned C2C12 was matched by time
     stim8_stacked = data["stim8_stacked"]
     if stim8_stacked is not None:
         yield (

@@ -67,12 +67,12 @@ PLOT_PARAMS = {
     # Muted, low-pop palette for the corr-vs-distance scatter clouds.
     "corr_scatter_colors": ["#e4776b", "#7fb0d1", "#f0984c", "#2b8a43"],
     "corr_fit_color": "#000000",   # black trend line
-    "corr_band_color": "#9a9a9a",  # gray +/-3 SEM band
+    "corr_band_color": "#9a9a9a",  # gray +/-1 SEM band
 
     # --- trace / image styling (line widths tuned for the 6.5 in final size) ---
     "cell_color": "#074f79cc",
-    "cell_alpha": 0.3,
-    "cell_lw": 0.4,
+    "cell_alpha": 0.2,                # lighter than 0.3 so 1 pt traces don't bury the mean
+    "cell_lw": 1.0,
     "mean_color": "#1a1a1a",
     "mean_lw": 1.4,
     "stim_color": "#e74c3c",
@@ -118,7 +118,7 @@ PLOT_PARAMS = {
     "errorbar_lw": 1.0,
     "chance_color": "#888888",        # dashed no-trend / ratio-1 reference line
     "chance_star_fontsize": 11,       # also the train 1 -> N bracket's stars
-    "sig_bracket_lw": 0.9,            # train 1 -> N significance bracket
+    "sig_bracket_lw": 1.0,            # train 1 -> N significance bracket
     "sig_bracket_tick": 0.04,         # its down-turned ends, fraction of the y-span
     "train_colors": ["#9ecae1", "#4292c6", "#08306b"],   # train 1 light -> train 3 dark
     "train_dodge": 0.07,              # x offset between trains in within-train curves
@@ -186,10 +186,13 @@ _RC = {
     "figure.titlesize": FONT_SUPTITLE,
     "figure.titleweight": "bold",
 
-    "axes.linewidth": 0.8,
+    # Journal minimum: no line in the final figure thinner than 1 pt
+    "axes.linewidth": 1.0,
     "lines.linewidth": 1.0,
-    "xtick.major.width": 0.8,
-    "ytick.major.width": 0.8,
+    "xtick.major.width": 1.0,
+    "ytick.major.width": 1.0,
+    "xtick.minor.width": 1.0,
+    "ytick.minor.width": 1.0,
     "xtick.major.size": 3.0,
     "ytick.major.size": 3.0,
 

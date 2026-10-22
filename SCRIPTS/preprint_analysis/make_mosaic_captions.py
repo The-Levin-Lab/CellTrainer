@@ -130,11 +130,20 @@ def _facts_pca(payload, fill, spec):
     return "PCA scatter (PC1 vs PC2)", facts
 
 
+_SUPERSCRIPT = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def _times_ten(v, digits=2):
+    """``v`` in journal scientific notation, e.g. −9.65 × 10⁻⁵."""
+    mant, exp = f"{v:.{digits}e}".split("e")
+    return f"{mant} × 10{str(int(exp)).translate(_SUPERSCRIPT)}".replace("-", "−", 1)
+
+
 def _corr_fit_line(label, n_pairs, slope, r):
     if slope is None:
-        return f"{label}: <3 valid pairs, no fit drawn ({n_pairs} pairs)."
-    return (f"{label} fit: slope = {slope:.2e} Δr/μm, fit r = {r:.3f} "
-            f"({n_pairs} cell pairs).")
+        return f"{label}: <3 valid pairs, no fit drawn ({n_pairs:,} pairs)."
+    return (f"{label} fit: slope = {_times_ten(slope)} Δr/μm, "
+            f"fit r = {r:.3f} ({n_pairs:,} cell pairs).".replace("= -", "= −"))
 
 
 def _holm_mantel_line(tests):
@@ -162,7 +171,7 @@ def _facts_corr_channel(payload, fill, spec):
     facts = [
         f"Pairwise Pearson r vs. distance, chamber {fill['chamber']} "
         f"({fill['ch']}); {fill['n_cells']} cells, "
-        f"{_n_valid(np.ones(len(d), bool), d, c)} cell pairs.",
+        f"{_n_valid(np.ones(len(d), bool), d, c):,} cell pairs.",
         "Each point = one cell pair; correlation over "
         f"{fill['window_label']}.",
     ]
@@ -174,7 +183,7 @@ def _facts_corr_channel(payload, fill, spec):
         if m_rr and not m_rr.get("insufficient"):
             facts.append(
                 f"    → Mantel p = {_fmt_p_mantel(m_rr['p_value'])} "
-                f"({m_rr['n_perm']} perms, {m_rr['n_cells']} responder cells)."
+                f"({m_rr['n_perm']:,} permutations, {m_rr['n_cells']} responder cells)."
             )
     # All-cells fit + per-cell Mantel p
     n, s, r = _fit_stats(d, c)
@@ -183,17 +192,17 @@ def _facts_corr_channel(payload, fill, spec):
     if m_all and not m_all.get("insufficient"):
         facts.append(
             f"    → Mantel p = {_fmt_p_mantel(m_all['p_value'])} "
-            f"({m_all['n_perm']} perms, {m_all['n_cells']} cells)."
+            f"({m_all['n_perm']:,} permutations, {m_all['n_cells']} cells)."
         )
     facts += _holm_mantel_line([("responders", payload.get("mantel_rr")),
                                 ("all cells", m_all)])
     # All-pairs cloud
     if pc:
         facts.append(
-            f"Gray points = all cell pairs ({_n_valid(np.ones(len(d), bool), d, c)}), "
+            f"Gray points = all cell pairs ({_n_valid(np.ones(len(d), bool), d, c):,}), "
             "no fit line of their own; responder pairs are drawn over them "
             "in blue.")
-    facts.append("Shaded band around each fit line = ±3 SEM.")
+    facts.append("Shaded band around each fit line = ±1 SEM.")
     return "Pearson r vs distance (per chamber)", facts
 
 
@@ -228,9 +237,9 @@ def _facts_corr_combined(payload, fill, spec):
                                 ("all cells", p_all)])
     n_pairs = _n_valid(np.ones(len(d), dtype=bool), d, c)
     facts.append(
-        f"Gray points = all cell pairs ({n_pairs}), no fit line of their own; "
+        f"Gray points = all cell pairs ({n_pairs:,}), no fit line of their own; "
         "responder pairs are drawn over them in blue.")
-    facts.append("Shaded band around each fit line = ±3 SEM.")
+    facts.append("Shaded band around each fit line = ±1 SEM.")
     return "Pearson r vs distance (pooled)", facts
 
 
@@ -298,8 +307,8 @@ def _facts_violin_split(payload, fill, spec):
         facts.append(
             "Log y-axis; violin densities estimated on log10(height). "
             f"Heights ≤ 0 cannot be shown: {int((all_v <= 0).sum())} of "
-            f"{all_v.size} cell×stimulus values ({int((resp_v <= 0).sum())} "
-            f"of {resp_v.size} responder values) are left out of the violins, "
+            f"{all_v.size:,} cell×stimulus values ({int((resp_v <= 0).sum())} "
+            f"of {resp_v.size:,} responder values) are left out of the violins, "
             "points, median and mean."
             + (f" Axis starts at {_SPLIT_LOG_YMIN:g}, hiding {n_hidden} further positive "
                "value(s)." if n_hidden else ""))
@@ -323,7 +332,7 @@ def _p_text(raw, adj, n_tests):
 def _facts_avg_peak_stim8(payload, fill, spec):
     offset_min = payload["offset_min"]
     facts = [
-        f"Mean response to stimulus #8 ({fill['cell_line']}); mean ± 3 SEM "
+        f"Mean response to stimulus #8 ({fill['cell_line']}); mean ± 1 SEM "
         f"over {fill['n_seg']} responders "
         f"(pooled over {fill['n_channels']} channel(s)).",
         f"x-axis = time since stimulus onset, {np.nanmin(offset_min):.0f}–"
@@ -369,8 +378,8 @@ def _facts_train_dyn_means(payload, fill, spec, unit="train"):
     p = payload["train_p"]
     n_tests = payload.get("n_tests", 1)
     diffs = ", ".join(f"{d:+.3g}" for d in payload["diffs"])
-    test = (f"Per-well T{n_tr} − T1: {diffs}. {_bracket_lead(p)}one-sample "
-            "t-test across wells, two-sided: "
+    test = (f"Per-chamber T{n_tr} − T1: {diffs}. {_bracket_lead(p)}one-sample "
+            "t-test across chambers, two-sided: "
             f"{_p_text(payload.get('train_p_raw', p), p, n_tests)} ({sig_stars(p)}).")
     if n_tests > 1:
         test += (f" Holm adjustment covers the panel's {n_tests} tests (each "
@@ -379,8 +388,8 @@ def _facts_train_dyn_means(payload, fill, spec, unit="train"):
     else:
         test += " The panel's only test, so uncorrected."
     facts = [
-        f"{fill['cells_label']}; one line per well (replicate), mean ± SEM "
-        f"over its cells, {n_wells} wells × {n_tr} trains.",
+        f"{fill['cells_label']}; one line per chamber (replicate), mean ± SEM "
+        f"over its cells, {n_wells} chambers × {n_tr} trains.",
         test,
     ]
     if payload.get("chance") is not None:
@@ -391,7 +400,7 @@ def _facts_train_dyn_means(payload, fill, spec, unit="train"):
                 payload["p_chance"])))
         facts.append(
             "Net trend = new maxima − new minima within the train. Dashed "
-            f"line = no trend ({payload['chance']:g}). Mean across wells, each "
+            f"line = no trend ({payload['chance']:g}). Mean across chambers, each "
             f"tested against {payload['chance']:g} (one-sample t, two-sided): "
             f"{per_train}; star over a train = adjusted p < 0.05.")
     return "Cadence-matched train means", facts
@@ -412,10 +421,10 @@ def _facts_train_dyn_superplot(payload, fill, spec):
     pooled = ("responders" if fill.get("subset_suffix") == "_responders"
               else "cells")
     facts[0] = (
-        f"{fill['cells_label']} (n = {n} per well); each cell's mean over the "
-        "train's pulses as a dot in its well's color over a gray violin of all "
-        f"{len(payload['cell_values'])} wells' {pooled} pooled; large markers = "
-        "each well's mean, joined across trains.")
+        f"{fill['cells_label']} (n = {n} per chamber); each cell's mean over the "
+        "train's pulses as a dot in its chamber's color over a gray violin of all "
+        f"{len(payload['cell_values'])} chambers' {pooled} pooled; large markers = "
+        "each chamber's mean, joined across trains.")
     return title, facts
 
 
@@ -424,8 +433,8 @@ def _facts_train_dyn_bars(payload, fill, spec, base=None):
     means = np.asarray(payload["chan_train_means"], dtype=float)
     group = "rest" if base is _facts_train_dyn_anticipation else "train"
     facts[0] = (
-        f"{fill['cells_label']}; per {group}, one bar per well (replicate), mean "
-        f"± SEM over its cells, {means.shape[0]} wells × {means.shape[1]} {group}s.")
+        f"{fill['cells_label']}; per {group}, one bar per chamber (replicate), mean "
+        f"± SEM over its cells, {means.shape[0]} chambers × {means.shape[1]} {group}s.")
     return title, facts
 
 
@@ -435,13 +444,13 @@ def _facts_train_dyn_returns_stack(payload, fill, spec):
     means = np.asarray(payload["chan_train_means"], dtype=float).mean(axis=0)
     facts[0] = (
         f"{fill['cells_label']}; share of cells whose pulses returned 5/5, 4/5 "
-        "or ≤3/5 times in the train, each well's shares averaged across the "
-        f"{len(payload['cell_values'])} wells. Per train (5/5, 4/5, ≤3/5 %): "
+        "or ≤3/5 times in the train, each chamber's shares averaged across the "
+        f"{len(payload['cell_values'])} chambers. Per train (5/5, 4/5, ≤3/5 %): "
         + "; ".join(f"T{t + 1} " + " / ".join(f"{v:.0f}" for v in shares[:, t])
                     for t in range(shares.shape[1]))
-        + ". Mean returns per cell, mean across wells: "
+        + ". Mean returns per cell, mean across chambers: "
         + ", ".join(f"T{t + 1} {m:.2f}" for t, m in enumerate(means)) + ".")
-    facts[1] = "Tested on the per-well mean returns. " + facts[1]
+    facts[1] = "Tested on the per-chamber mean returns. " + facts[1]
     return title, facts
 
 
@@ -459,9 +468,9 @@ def _facts_train_dyn_anticipation(payload, fill, spec):
         "Anticipation = each cell's ΔF/F₀ z-scored over the rest after a train "
         "(end of the last pulse's response window to the next train's first "
         "pulse), read 10 min after the train's last response peak (median peak "
-        "time across the well's cells). x = the train the rest follows; the "
+        "time across the chamber's cells). x = the train the rest follows; the "
         "last train has no rest after it. Dashed line = the rest's own mean "
-        f"(0). Mean across wells, each tested against 0 (one-sample t, "
+        f"(0). Mean across chambers, each tested against 0 (one-sample t, "
         f"two-sided): {per_rest}; star over a train = adjusted p < 0.05.")
     return "Anticipation", facts
 
@@ -470,9 +479,9 @@ def _facts_train_dyn_pulse_wells(payload, fill, spec):
     k = payload["n_per_train"]
     metric = payload.get("metric", "height")
     facts = [
-        f"{fill['cells_label']}; {metric} per pulse, one line per well, mean ± "
+        f"{fill['cells_label']}; {metric} per pulse, one line per chamber, mean ± "
         f"SEM over its cells (n = {', '.join(map(str, payload['n_cells']))} "
-        "per well).",
+        "per chamber).",
         "Dotted line joins the last pulse of a train to the first pulse of "
         "the next, across the shaded rest.",
     ]
@@ -480,7 +489,7 @@ def _facts_train_dyn_pulse_wells(payload, fill, spec):
         per_train = "; ".join(
             f"T{t + 1} " + " / ".join(f"{v:.2f}" for v in spans[t * k:(t + 1) * k].mean(axis=0))
             for t in range(len(spans) // k))
-        facts.append(f"Well {ch_i + 1} minutes covered (response window / "
+        facts.append(f"Chamber {chr(ord('A') + ch_i)} minutes covered (response window / "
                      f"baseline / width cap): {per_train}.")
     return f"Cadence-matched {metric} per pulse", facts
 
@@ -489,20 +498,20 @@ def _facts_train_dyn_pulse_mean(payload, fill, spec):
     mu = np.asarray(payload["means"], dtype=float)[0]
     facts = [
         f"{fill['cells_label']} (n = {', '.join(map(str, payload['n_cells']))} "
-        f"per well); each well's mean height per pulse, then mean ± SEM "
-        f"across the {fill['n_wells']} wells.",
+        f"per chamber); each chamber's mean height per pulse, then mean ± SEM "
+        f"across the {fill['n_wells']} chambers.",
         "Means per pulse: " + " ".join(f"{m:.3f}" for m in mu) + ".",
         "Dotted line joins the last pulse of a train to the first pulse of "
         "the next, across the shaded rest.",
     ]
-    return "Cadence-matched height per pulse, mean across wells", facts
+    return "Cadence-matched height per pulse, mean across chambers", facts
 
 
 def _facts_train_dyn_within(payload, fill, spec):
     facts = [
         f"{fill['cells_label']} (n = {', '.join(map(str, payload['n_cells']))} "
-        "per well); each well's mean height per pulse divided by its train's "
-        f"pulse 1, then mean ± SEM across the {fill['n_wells']} wells. Dashed "
+        "per chamber); each chamber's mean height per pulse divided by its train's "
+        f"pulse 1, then mean ± SEM across the {fill['n_wells']} chambers. Dashed "
         "line = 1.",
     ]
     if payload.get("shape_p") is not None:
@@ -515,7 +524,7 @@ def _facts_train_dyn_within(payload, fill, spec):
             "Star at curve end (only where p < 0.05): mean log(height / "
             "pulse 1) over pulses "
             f"2–{np.shape(payload['ratio_mean'])[1]} against 0, one-sample "
-            "t-test across wells, two-sided, "
+            "t-test across chambers, two-sided, "
             f"uncorrected: {per_train}. Holm-adjusted across the "
             f"{len(payload['shape_p'])} trains: {holm}.")
     else:
@@ -589,12 +598,12 @@ OVERVIEWS = {
         "Pearson-r vs distance scatter (right). Rows: channel 1 chambers A, C "
         "then channel 2 chambers B, D. No shared y-scale."),
     "c2c12_train_dynamics": (
-        "C2C12 train dynamics, responders only, wells as replicates. Height "
-        "(a) and width (b) per pulse for each well; train means of height and "
+        "C2C12 train dynamics, responders only, chambers as replicates. Height "
+        "(a) and width (b) per pulse for each chamber; train means of height and "
         "width over every cell (c, d); share of cells by returns to baseline "
-        "(e); net trend scores (f, g) and anticipation (h), one bar per well."),
+        "(e); net trend scores (f, g) and anticipation (h), one bar per chamber."),
     "c2c12_pulse_profiles": (
-        "C2C12 height per pulse, mean across the three wells: "
+        "C2C12 height per pulse, mean across the three chambers: "
         "all cells (top) over responders only (bottom)."),
     "c2c12_within_train_curves": (
         "C2C12 within-train curves, height divided by the "

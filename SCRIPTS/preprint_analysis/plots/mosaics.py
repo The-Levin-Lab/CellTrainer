@@ -62,6 +62,9 @@ mosaics are unchanged):
   saved as ``Fig<N>_<name>.png`` (see ``mosaic_filename``).
 * ``cadence_note`` — caption text replacing the default frame-rate-correction
   note (``make_mosaic_captions.py``), e.g. for panels drawn from every frame.
+* ``mean_outline`` — list of mosaic keys whose mean line (the spec's ``"mean"``
+  legend entry) gets a white halo, like the corr-vs-distance fit lines, so it
+  reads over a dense trace stack.
 
 Every mosaic PNG is written to the shared ``<OUT_ROOT>/mosaics/`` folder.
 """
@@ -70,12 +73,14 @@ import sys
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from common.io_paths import fig_path, load_analysis_cache, save_fig   
-from figures_spec import FIGURES   
-from style import PLOT_PARAMS, add_panel_label, apply_style, typeset_figure   
+from common.io_paths import fig_path, load_analysis_cache, save_fig
+from figures_spec import FIGURES
+from style import PLOT_PARAMS, add_panel_label, apply_style, typeset_figure
+from plots._base import legend_text
 
 from plots import (   
     average_peak, clustering, correlation_distance, dff, nrk_hardware_log,
@@ -117,6 +122,7 @@ MOSAICS = {
         "hide_panel_letters": ["b", "c"],
         "titles": {"a": "Chamber A", "b": "Chamber B", "c": "Chamber C"},
         "legend_loc": {"a": "upper left", "b": "upper left", "c": "upper left"},
+        "mean_outline": ["a", "b", "c"],
         "share_xlim": True,
         "share_ylim": ["a", "b", "c"],
         "ylims": {"d": (-0.1, 0.5)},
@@ -177,7 +183,7 @@ MOSAICS = {
             "c": "Height (ΔF/F₀)", "d": "Width (min)",
             "e": "Cells (%)",
             "f": "Trend score", "g": "Trend score",
-            "h": "Rest z at +10 min",
+            "h": "Rest z-score at +10 min",
         },
         # Anticipation's rests share the train-mean panels' x-axis label
         "xlabels": {"h": "Stimulus train"},
@@ -186,7 +192,7 @@ MOSAICS = {
         "xticklabels": {**{k: ["1", "2", "3"] for k in "cdefg"},
                         "h": ["1", "2"]},
         "panel_label_x": {k: -0.3 for k in "cdefgh"},
-        # Replicates in the train blues, Rep 1 darkest like the greens
+        # Replicates in the train blues, chamber A darkest like the greens
         "replicate_colors": {k: PLOT_PARAMS["train_colors"][::-1] for k in "abcdefgh"},
         # One replicate legend (panel a)
         "hide_legend": ["b", "c", "d", "e", "f", "g", "h"],
@@ -250,6 +256,7 @@ MOSAICS = {
         "ylabels": {"a": "Fluorescence", "b": "Normalized fluorescence"},
         "axis_label_fontsize": 12,
         "xlims": {"a": (0, 90), "b": (0, 90)},
+        "mean_outline": ["a", "b"],
         "cells": {
             "a": ("dff_raw", {"ch": "channel 3", "subset_suffix": ""}),
             "b": ("dff_norm", {"ch": "channel 3", "subset_suffix": ""}),
@@ -446,6 +453,15 @@ def build_mosaic(name, exp_name):
             for line in axd[mkey].lines:
                 if line.get_marker() not in (None, "None", "", " "):
                     line.set_markersize(m["markersize"][mkey])
+        if mkey in m.get("mean_outline", []):
+            mean_label = legend_text(spec, "mean", fill)
+            for line in axd[mkey].lines:
+                if line.get_label() == mean_label:
+                    line.set_path_effects([
+                        pe.Stroke(linewidth=line.get_linewidth() + 2.4,
+                                  foreground="white"),
+                        pe.Normal(),
+                    ])
         if mkey in m.get("xtick_fontsize", {}):
             for lbl in axd[mkey].get_xticklabels():
                 lbl.set_fontsize(m["xtick_fontsize"][mkey])
