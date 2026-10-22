@@ -166,12 +166,12 @@ def _facts_corr_channel(payload, fill, spec):
             f"    → Mantel p = {_fmt_p_mantel(m_all['p_value'])} "
             f"({m_all['n_perm']} perms, {m_all['n_cells']} cells)."
         )
-    # Non-responder cloud
-    if pc.get("NN") is not None:
-        n_nn = _n_valid(pc["NN"], d, c)
-        if n_nn:
-            facts.append(
-                f"Gray points = non-responder pairs ({n_nn}), no fit line.")
+    # All-pairs cloud
+    if pc:
+        facts.append(
+            f"Gray points = all cell pairs ({_n_valid(np.ones(len(d), bool), d, c)}), "
+            "no fit line of their own; responder pairs are drawn over them "
+            "in blue.")
     facts.append("Shaded band around each fit line = ±3 SEM.")
     return "Pearson r vs distance (per chamber)", facts
 

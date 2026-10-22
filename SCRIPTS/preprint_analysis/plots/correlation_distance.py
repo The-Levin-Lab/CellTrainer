@@ -139,19 +139,18 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
     """
     drew_any = False
     if pair_classes and any(np.asarray(m).any() for m in pair_classes.values()):
-        # Non-responder (NN) pairs: gray scatter only, no fit line
-        nn_mask = pair_classes.get("NN")
-        if nn_mask is not None and nn_mask.any():
-            valid = nn_mask & ~np.isnan(pw_dist) & ~np.isnan(pw_corr)
-            n_nn = int(valid.sum())
-            if n_nn > 0:
-                ax.scatter(
-                    pw_dist[valid], pw_corr[valid],
-                    color=PAIR_CLASS_COLORS["NN"], alpha=0.30, s=8,
-                    edgecolors="none", zorder=1, rasterized=True,
-                )
-                drew_any = True
-        # Responder × responder (RR) pairs: blue scatter + fit line + band
+        # Every pair (RR + NN + RN): gray scatter only, no fit line
+        # (same styling as the pooled panel)
+        valid = ~np.isnan(pw_dist) & ~np.isnan(pw_corr)
+        if valid.any():
+            ax.scatter(
+                pw_dist[valid], pw_corr[valid],
+                color=PAIR_CLASS_COLORS["NN"], alpha=0.20, s=2,  # = split-violin dots
+                edgecolors="none", zorder=1, rasterized=True,
+            )
+            drew_any = True
+        # Responder × responder (RR) pairs: blue scatter + fit line + band,
+        # points larger than the gray ones so they stand out of the cloud
         rr_mask = pair_classes.get("RR")
         if rr_mask is not None and rr_mask.any():
             drew_any |= _fit_and_plot_subset(
@@ -160,6 +159,9 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
                 color=PAIR_CLASS_COLORS["RR"],
                 label_prefix=PAIR_CLASS_LABEL["RR"],
                 legend_label=_mantel_line_label(PAIR_CLASS_LABEL["RR"], p_rr),
+                scatter_size=12,
+                outline=True,
+                line_zorder=4,  # over the all-cells line
             )
         # All cells pooled (RR + NN + RN): one fit line over every pair, drawn
         # over the already-colored clouds without redrawing any scatter
