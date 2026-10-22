@@ -41,7 +41,7 @@ _add("dff_mean_pooled_responders", FigureSpec(
     render=_dff.render_dff_mean_pooled,
     title="Mean fluorescence of responder cells ({cell_line})",
     xlabel="Time (min)", ylabel="Fluorescence (ΔF/F₀)",
-    legend={"sem": "±1 SEM", "mean": "Pooled mean ({n_total} cells)"},
+    legend={"sem": "±1 s.e.m.", "mean": "Pooled mean ({n_total} cells)"},
 ))
 # Cadence-thinned experiments, every frame kept (Fig 8 trace, display only)
 _add("dff_mean_pooled_responders_unthinned", FigureSpec(
@@ -49,7 +49,7 @@ _add("dff_mean_pooled_responders_unthinned", FigureSpec(
     scope="experiment", render=_dff.render_dff_mean_pooled,
     title="Mean fluorescence of responder cells ({cell_line})",
     xlabel="Time (min)", ylabel="Fluorescence (ΔF/F₀)",
-    legend={"sem": "±1 SEM", "mean": "Pooled mean ({n_total} cells)"},
+    legend={"sem": "±1 s.e.m.", "mean": "Pooled mean ({n_total} cells)"},
 ))
 # Exploratory: experiments with "exploratory_figures" only
 _add("dff_pooled_traces", FigureSpec(
@@ -94,7 +94,7 @@ _add("average_peak_responders_stim8", FigureSpec(
     scope="experiment", render=_avg.render_average_peak_stim8,
     title="Mean response to stimulus #8 ({cell_line})",
     xlabel="Time since stimulus onset (min)", ylabel="Fluorescence (ΔF/F₀)",
-    legend={"band": "±1 SEM",
+    legend={"band": "±1 s.e.m.",
             "mean": "Average peak (n = {n_seg} responders)"},
 ))
 # Cadence-thinned experiments, every frame kept (Fig 8 trace, display only)
@@ -103,7 +103,7 @@ _add("average_peak_responders_stim8_unthinned", FigureSpec(
     scope="experiment", render=_avg.render_average_peak_stim8,
     title="Mean response to stimulus #8 ({cell_line})",
     xlabel="Time since stimulus onset (min)", ylabel="Fluorescence (ΔF/F₀)",
-    legend={"band": "±1 SEM",
+    legend={"band": "±1 s.e.m.",
             "mean": "Average peak (n = {n_seg} responders)"},
 ))
 
@@ -112,6 +112,9 @@ _add("average_peak_responders_stim8_unthinned", FigureSpec(
 # Correlation vs distance  (plots/correlation_distance.py)
 # =============================================================================
 _CORR_CAVEAT = "{caveat}"   # cached inferential_caveat string, via fill
+# Fit lines take their Mantel labels from the cache; the shaded bands are
+# ±1 standard error of the fitted line
+_LEGEND_CORR = {"band": "±1 s.e. of fit"}
 
 _add("corr_vs_dist_channel_pearson", FigureSpec(
     id="{ch}_corr_vs_dist_pearson",
@@ -119,6 +122,7 @@ _add("corr_vs_dist_channel_pearson", FigureSpec(
     render=_corr.render_corr_vs_dist_channel,
     title="Pairwise Pearson r vs. distance: chamber {chamber}",
     xlabel="Pairwise distance (μm)", ylabel="Pearson r ({window_label})",
+    legend=_LEGEND_CORR,
     caveat=_CORR_CAVEAT,
 ))
 _add("corr_vs_dist_combined_pearson", FigureSpec(
@@ -127,6 +131,7 @@ _add("corr_vs_dist_combined_pearson", FigureSpec(
     render=_corr.render_corr_vs_dist_combined,
     title="Pairwise Pearson r vs. distance",
     xlabel="Pairwise distance (μm)", ylabel="Pearson r ({window_label})",
+    legend=_LEGEND_CORR,
     caveat=_CORR_CAVEAT,
 ))
 
@@ -156,7 +161,7 @@ _add("response_violin_split", FigureSpec(
 # Cadence-matched train dynamics  (plots/train_dynamics.py) — DMSO experiments
 # =============================================================================
 # Train means reuse the preprint-v1 Figure 6D renderer (plots/response_violins.py)
-_SUP_TRAIN_DYN = "{exp_name} ({cells_label}) — cadence-matched trains, mean ± SEM over cells"
+_SUP_TRAIN_DYN = "{exp_name} ({cells_label}) — cadence-matched trains, mean ± s.e.m. over cells"
 _LEGEND_TRAIN_DYN = {"rep": "Chamber {rep_letter}", "chance": "No trend"}
 
 _add("train_dyn_height", FigureSpec(
@@ -202,32 +207,33 @@ _add("train_dyn_anticipation", FigureSpec(
     suptitle=_SUP_TRAIN_DYN,
     legend={"rep": "Chamber {rep_letter}", "chance": "Rest mean"},
 ))
-for _measure, _title, _ylabel, _render in (
-    ("height", "Height", "Response height (ΔF/F₀, max − baseline)",
+for _measure, _title, _xlabel, _ylabel, _legend, _render in (
+    ("height", "Height", "Stimulus train", "Response height (ΔF/F₀, max − baseline)",
+     _LEGEND_TRAIN_DYN, _train_dyn.render_train_superplot),
+    ("width", "Width", "Stimulus train", "Response width (min)",
+     _LEGEND_TRAIN_DYN, _train_dyn.render_train_superplot),
+    ("returns", "Returns to baseline", "Stimulus train",
+     "Cells (%) by pulses returning to baseline",
+     _LEGEND_TRAIN_DYN, _train_dyn.render_returns_stack),
+    ("anticipation", "Anticipation", "Rest after train", "Rest z-score 10 min after last peak",
+     {"rep": "Chamber {rep_letter}", "chance": "Rest mean"},
      _train_dyn.render_train_superplot),
-    ("width", "Width", "Response width (min)", _train_dyn.render_train_superplot),
-    ("returns", "Returns to baseline", "Cells (%) by pulses returning to baseline",
-     _train_dyn.render_returns_stack),
 ):
     _add(f"train_dyn_{_measure}_cells", FigureSpec(
         id=f"train_dynamics_{_measure}_cells{{subset_suffix}}", analysis="train_dynamics",
         scope="experiment", render=_render,
-        title=_title, xlabel="Stimulus train", ylabel=_ylabel,
-        suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
+        title=_title, xlabel=_xlabel, ylabel=_ylabel,
+        suptitle=_SUP_TRAIN_DYN, legend=_legend,
     ))
-for _measure, _title, _xlabel, _ylabel, _legend in (
-    ("net_height", "Net height", "Stimulus train", "New maxima − new minima per train",
-     _LEGEND_TRAIN_DYN),
-    ("net_width", "Net width", "Stimulus train", "New width maxima − minima per train",
-     _LEGEND_TRAIN_DYN),
-    ("anticipation", "Anticipation", "Rest after train", "Rest z-score 10 min after last peak",
-     {"rep": "Chamber {rep_letter}", "chance": "Rest mean"}),
+for _measure, _title, _ylabel in (
+    ("net_height", "Net height", "New maxima − new minima per train"),
+    ("net_width", "Net width", "New width maxima − minima per train"),
 ):
     _add(f"train_dyn_{_measure}_bars", FigureSpec(
         id=f"train_dynamics_{_measure}_bars{{subset_suffix}}", analysis="train_dynamics",
         scope="experiment", render=_train_dyn.render_train_bars,
-        title=_title, xlabel=_xlabel, ylabel=_ylabel,
-        suptitle=_SUP_TRAIN_DYN, legend=_legend,
+        title=_title, xlabel="Stimulus train", ylabel=_ylabel,
+        suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
     ))
 _add("train_dyn_pulse_wells", FigureSpec(
     id="train_dynamics_pulse_profile_wells{subset_suffix}", analysis="train_dynamics",
@@ -249,7 +255,7 @@ _add("train_dyn_pulse_mean", FigureSpec(
     title="{cells_label}",
     xlabel="Pulse within train", ylabel="Response height (ΔF/F₀, max − baseline)",
     suptitle="{exp_name} — cadence-matched height per pulse, "
-             "mean ± SEM across {n_wells} wells",
+             "mean ± s.e.m. across {n_wells} wells",
 ))
 _add("train_dyn_within_train", FigureSpec(
     id="train_dynamics_within_train{subset_suffix}", analysis="train_dynamics",
@@ -257,7 +263,7 @@ _add("train_dyn_within_train", FigureSpec(
     title="{cells_label}",
     xlabel="Pulse within train", ylabel="Height / pulse 1 of the train",
     suptitle="{exp_name} — cadence-matched within-train curves, "
-             "mean ± SEM across {n_wells} wells",
+             "mean ± s.e.m. across {n_wells} wells",
     legend={"train": "Train {train_num}"},
 ))
 

@@ -19,11 +19,13 @@ passed ``spec``.
 import matplotlib.patheffects as pe
 import matplotlib.ticker as mticker
 import numpy as np
+from matplotlib.patches import Patch
 from scipy.stats import linregress
 
 from plots._base import (
     PLOT_PARAMS,
     clean_axes,
+    legend_text,
     title_of,
     xlabel_of,
     ylabel_of,
@@ -64,13 +66,26 @@ def _comma_thousands_xaxis(ax):
         mticker.FuncFormatter(lambda v, _: f"{v:,.0f}".replace("-", "\u2212")))
 
 
+def _legend_with_band(ax, spec, fill, **kwargs):
+    """Legend of the labeled fit lines plus one gray swatch naming the shaded
+    fit bands (``spec.legend["band"]``); the bands themselves carry no label."""
+    handles, labels = ax.get_legend_handles_labels()
+    band = legend_text(spec, "band", fill)
+    if band:
+        handles.append(Patch(facecolor=PLOT_PARAMS["corr_band_color"],
+                             alpha=0.35, linewidth=0))
+        labels.append(band)
+    ax.legend(handles, labels, fontsize=PLOT_PARAMS["legend_fontsize"], **kwargs)
+
+
 # =============================================================================
 # Descriptive fit + scatter
 # =============================================================================
 def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
                          draw_scatter=True, legend_label=None, scatter_size=8,
                          outline=False, line_zorder=3):
-    """Fit a line on (dists, corrs); plot scatter + line + ±1 SEM band.
+    """Fit a line on (dists, corrs); plot scatter + line + a band of ±1 standard
+    error of the fitted line.
 
     With ``outline`` the line gets a white halo so it reads over its own cloud.
 
@@ -228,7 +243,7 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
                  fontweight=P["title_fontweight"])
 
     if drew_any:
-        ax.legend(fontsize=P["legend_fontsize"], loc="best");
+        _legend_with_band(ax, spec, fill, loc="best");
 
 
 def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
@@ -295,7 +310,7 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
                  fontweight=P["title_fontweight"])
 
-    ax.legend(fontsize=P["legend_fontsize"], loc="lower right");
+    _legend_with_band(ax, spec, fill, loc="lower right");
 
 
 # =============================================================================

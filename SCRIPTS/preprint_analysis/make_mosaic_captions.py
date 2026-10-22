@@ -96,7 +96,7 @@ def _facts_dff_pooled(payload, fill, spec):
     n_ch = len(payload["per_channel_counts"])
     facts = [
         f"Pooled mean ΔF/F₀ of {fill['n_total']} responder cells "
-        f"({fill['cell_line']}); shaded band = ±1 SEM.",
+        f"({fill['cell_line']}); shaded band = ±1 s.e.m.",
         f"Responders pooled across {n_ch} channel(s) "
         f"({fill['n_total']} of {n_all} cells imaged were responders).",
     ]
@@ -202,7 +202,8 @@ def _facts_corr_channel(payload, fill, spec):
             f"Gray points = all cell pairs ({_n_valid(np.ones(len(d), bool), d, c):,}), "
             "no fit line of their own; responder pairs are drawn over them "
             "in blue.")
-    facts.append("Shaded band around each fit line = ±1 SEM.")
+    facts.append("Shaded band around each fit line = ±1 standard error of the fitted "
+                 "line (legend: ±1 s.e. of fit).")
     return "Pearson r vs distance (per chamber)", facts
 
 
@@ -239,7 +240,8 @@ def _facts_corr_combined(payload, fill, spec):
     facts.append(
         f"Gray points = all cell pairs ({n_pairs:,}), no fit line of their own; "
         "responder pairs are drawn over them in blue.")
-    facts.append("Shaded band around each fit line = ±1 SEM.")
+    facts.append("Shaded band around each fit line = ±1 standard error of the fitted "
+                 "line (legend: ±1 s.e. of fit).")
     return "Pearson r vs distance (pooled)", facts
 
 
@@ -332,7 +334,7 @@ def _p_text(raw, adj, n_tests):
 def _facts_avg_peak_stim8(payload, fill, spec):
     offset_min = payload["offset_min"]
     facts = [
-        f"Mean response to stimulus #8 ({fill['cell_line']}); mean ± 1 SEM "
+        f"Mean response to stimulus #8 ({fill['cell_line']}); mean ± 1 s.e.m. "
         f"over {fill['n_seg']} responders "
         f"(pooled over {fill['n_channels']} channel(s)).",
         f"x-axis = time since stimulus onset, {np.nanmin(offset_min):.0f}–"
@@ -388,7 +390,7 @@ def _facts_train_dyn_means(payload, fill, spec, unit="train"):
     else:
         test += " The panel's only test, so uncorrected."
     facts = [
-        f"{fill['cells_label']}; one line per chamber (replicate), mean ± SEM "
+        f"{fill['cells_label']}; one line per chamber (replicate), mean ± s.e.m. "
         f"over its cells, {n_wells} chambers × {n_tr} trains.",
         test,
     ]
@@ -415,39 +417,44 @@ def _facts_train_dyn_returns(payload, fill, spec):
     return title, facts
 
 
-def _facts_train_dyn_superplot(payload, fill, spec):
-    title, facts = _facts_train_dyn_means(payload, fill, spec)
+def _facts_train_dyn_superplot(payload, fill, spec, base=None):
+    title, facts = (base or _facts_train_dyn_means)(payload, fill, spec)
+    rests = base is _facts_train_dyn_anticipation
     n = ", ".join(str(len(v)) for v in payload["cell_values"])
     pooled = ("responders" if fill.get("subset_suffix") == "_responders"
               else "cells")
+    value = ("each cell's rest z-score" if rests
+             else "each cell's mean over the train's pulses")
     facts[0] = (
-        f"{fill['cells_label']} (n = {n} per chamber); each cell's mean over the "
-        "train's pulses as a dot in its chamber's color over a gray violin of all "
-        f"{len(payload['cell_values'])} chambers' {pooled} pooled; large markers = "
-        "each chamber's mean, joined across trains.")
+        f"{fill['cells_label']} (n = {n} per chamber); {value} as a dot in its "
+        f"chamber's color over a gray violin of all {len(payload['cell_values'])} "
+        f"chambers' {pooled} pooled; large markers = each chamber's mean, joined "
+        f"across {'rests' if rests else 'trains'}.")
     return title, facts
 
 
-def _facts_train_dyn_bars(payload, fill, spec, base=None):
-    title, facts = (base or _facts_train_dyn_means)(payload, fill, spec)
+def _facts_train_dyn_bars(payload, fill, spec):
+    title, facts = _facts_train_dyn_means(payload, fill, spec)
     means = np.asarray(payload["chan_train_means"], dtype=float)
-    group = "rest" if base is _facts_train_dyn_anticipation else "train"
     facts[0] = (
-        f"{fill['cells_label']}; per {group}, one bar per chamber (replicate), mean "
-        f"± SEM over its cells, {means.shape[0]} chambers × {means.shape[1]} {group}s.")
+        f"{fill['cells_label']}; per train, one bar per chamber (replicate), mean "
+        f"± s.e.m. over its cells, {means.shape[0]} chambers × {means.shape[1]} trains.")
     return title, facts
 
 
 def _facts_train_dyn_returns_stack(payload, fill, spec):
     title, facts = _facts_train_dyn_returns(payload, fill, spec)
     shares = returns_shares(payload["cell_values"], payload["n_per_train"]) * 100
+    n_wells, _, n_tr = shares.shape
     means = np.asarray(payload["chan_train_means"], dtype=float).mean(axis=0)
     facts[0] = (
-        f"{fill['cells_label']}; share of cells whose pulses returned 5/5, 4/5 "
-        "or ≤3/5 times in the train, each chamber's shares averaged across the "
-        f"{len(payload['cell_values'])} chambers. Per train (5/5, 4/5, ≤3/5 %): "
-        + "; ".join(f"T{t + 1} " + " / ".join(f"{v:.0f}" for v in shares[:, t])
-                    for t in range(shares.shape[1]))
+        f"{fill['cells_label']}; share of each chamber's cells whose pulses "
+        "returned 5/5, 4/5 or ≤3/5 times in the train, one stacked bar per "
+        f"chamber (A–{chr(ord('A') + n_wells - 1)}), grouped by train. Per train "
+        "and chamber (5/5, 4/5, ≤3/5 %): "
+        + "; ".join(f"T{t + 1} " + ", ".join(
+            f"{chr(ord('A') + wi)} " + " / ".join(f"{v:.0f}" for v in shares[wi, :, t])
+            for wi in range(n_wells)) for t in range(n_tr))
         + ". Mean returns per cell, mean across chambers: "
         + ", ".join(f"T{t + 1} {m:.2f}" for t, m in enumerate(means)) + ".")
     facts[1] = "Tested on the per-chamber mean returns. " + facts[1]
@@ -480,7 +487,7 @@ def _facts_train_dyn_pulse_wells(payload, fill, spec):
     metric = payload.get("metric", "height")
     facts = [
         f"{fill['cells_label']}; {metric} per pulse, one line per chamber, mean ± "
-        f"SEM over its cells (n = {', '.join(map(str, payload['n_cells']))} "
+        f"s.e.m. over its cells (n = {', '.join(map(str, payload['n_cells']))} "
         "per chamber).",
         "Dotted line joins the last pulse of a train to the first pulse of "
         "the next, across the shaded rest.",
@@ -498,7 +505,7 @@ def _facts_train_dyn_pulse_mean(payload, fill, spec):
     mu = np.asarray(payload["means"], dtype=float)[0]
     facts = [
         f"{fill['cells_label']} (n = {', '.join(map(str, payload['n_cells']))} "
-        f"per chamber); each chamber's mean height per pulse, then mean ± SEM "
+        f"per chamber); each chamber's mean height per pulse, then mean ± s.e.m. "
         f"across the {fill['n_wells']} chambers.",
         "Means per pulse: " + " ".join(f"{m:.3f}" for m in mu) + ".",
         "Dotted line joins the last pulse of a train to the first pulse of "
@@ -511,7 +518,7 @@ def _facts_train_dyn_within(payload, fill, spec):
     facts = [
         f"{fill['cells_label']} (n = {', '.join(map(str, payload['n_cells']))} "
         "per chamber); each chamber's mean height per pulse divided by its train's "
-        f"pulse 1, then mean ± SEM across the {fill['n_wells']} chambers. Dashed "
+        f"pulse 1, then mean ± s.e.m. across the {fill['n_wells']} chambers. Dashed "
         "line = 1.",
     ]
     if payload.get("shape_p") is not None:
@@ -555,7 +562,7 @@ FACTS_BY_SPEC = {
     "train_dyn_returns_cells": _facts_train_dyn_returns_stack,
     "train_dyn_net_height_bars": _facts_train_dyn_bars,
     "train_dyn_net_width_bars": _facts_train_dyn_bars,
-    "train_dyn_anticipation_bars": lambda payload, fill, spec: _facts_train_dyn_bars(
+    "train_dyn_anticipation_cells": lambda payload, fill, spec: _facts_train_dyn_superplot(
         payload, fill, spec, base=_facts_train_dyn_anticipation),
     "train_dyn_anticipation": _facts_train_dyn_anticipation,
     "train_dyn_pulse_wells": _facts_train_dyn_pulse_wells,
@@ -600,8 +607,9 @@ OVERVIEWS = {
     "c2c12_train_dynamics": (
         "C2C12 train dynamics, responders only, chambers as replicates. Height "
         "(a) and width (b) per pulse for each chamber; train means of height and "
-        "width over every cell (c, d); share of cells by returns to baseline "
-        "(e); net trend scores (f, g) and anticipation (h), one bar per chamber."),
+        "width over every cell (c, d); share of cells by returns to baseline, "
+        "one bar per chamber (e); net trend scores, one bar per chamber (f, g); "
+        "anticipation over every cell (h)."),
     "c2c12_pulse_profiles": (
         "C2C12 height per pulse, mean across the three chambers: "
         "all cells (top) over responders only (bottom)."),

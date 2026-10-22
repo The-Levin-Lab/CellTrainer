@@ -188,14 +188,15 @@ MOSAICS = {
         # Anticipation's rests share the train-mean panels' x-axis label
         "xlabels": {"h": "Stimulus train"},
         # Train-mean panels: bare train numbers (anticipation has one rest
-        # per train but the last); letters clear of the titles
-        "xticklabels": {**{k: ["1", "2", "3"] for k in "cdefg"},
+        # per train but the last; returns labels its own chamber bars);
+        # letters clear of the titles
+        "xticklabels": {**{k: ["1", "2", "3"] for k in "cdfg"},
                         "h": ["1", "2"]},
         "panel_label_x": {k: -0.3 for k in "cdefgh"},
         # Replicates in the train blues, chamber A darkest like the greens
         "replicate_colors": {k: PLOT_PARAMS["train_colors"][::-1] for k in "abcdefgh"},
-        # One replicate legend (panel a)
-        "hide_legend": ["b", "c", "d", "e", "f", "g", "h"],
+        # One replicate legend (panel a); returns keeps its band key
+        "hide_legend": ["b", "c", "d", "f", "g", "h"],
         "legend_loc": {"a": "lower right"},
         "legend_ncol": {"a": 3},
         # Room below the data for panel a's one-row legend
@@ -208,7 +209,7 @@ MOSAICS = {
             "e": ("train_dyn_returns_cells", {"subset_suffix": "_responders"}),
             "f": ("train_dyn_net_height_bars", {"subset_suffix": "_responders"}),
             "g": ("train_dyn_net_width_bars", {"subset_suffix": "_responders"}),
-            "h": ("train_dyn_anticipation_bars", {"subset_suffix": "_responders"}),
+            "h": ("train_dyn_anticipation_cells", {"subset_suffix": "_responders"}),
         },
     },
     # Cross-experiment responder overview:
@@ -306,6 +307,7 @@ MOSAICS = {
             "b": "lower left", "d": "lower left",
             "f": "lower left", "h": "lower left",
         },
+        "mean_outline": ["a", "c", "e", "g"],
         "cells": {
             "a": ("dff_norm", {"ch": "channel 1 A", "subset_suffix": ""}),
             "b": ("corr_vs_dist_channel_pearson", {"ch": "channel 1 A"}),

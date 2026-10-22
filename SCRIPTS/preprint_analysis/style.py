@@ -67,7 +67,7 @@ PLOT_PARAMS = {
     # Muted, low-pop palette for the corr-vs-distance scatter clouds.
     "corr_scatter_colors": ["#e4776b", "#7fb0d1", "#f0984c", "#2b8a43"],
     "corr_fit_color": "#000000",   # black trend line
-    "corr_band_color": "#9a9a9a",  # gray +/-1 SEM band
+    "corr_band_color": "#9a9a9a",  # legend swatch for the +/-1 SE fit bands
 
     # --- trace / image styling (line widths tuned for the 6.5 in final size) ---
     "cell_color": "#074f79cc",
@@ -135,7 +135,9 @@ PLOT_PARAMS = {
     "superplot_mean_markersize": 6,
     # Returns stacked bars: 5/5, 4/5, <=3/5 returned, dark -> light gray
     "returns_bin_colors": ["#4d4d4d", "#a6a6a6", "#dedede"],
-    "returns_bar_width": 0.7,
+    "returns_bar_width": 0.86,        # one well's stacked bar, fraction of its slot
+    "returns_key_headroom": 16,       # % above 100 holding the band key
+    "returns_key_edge_color": "#888888",   # key swatch outline (the ≤3/5 gray is pale)
     "train_bar_group_width": 0.8,     # x span of one train's per-well bars
     "profile_lw": 1.6,
     "profile_markersize": 4,

@@ -14,8 +14,9 @@ Reads ``analysis_cache/<exp>/train_dynamics.pkl`` (written by
     dot in its well's color, and each well's mean joined across trains;
   * ``render_train_bars`` — the same train means as one bar per well,
     grouped by train;
-  * ``render_returns_stack`` — the share of cells whose pulses returned to
-    baseline 5, 4 or at most 3 times per train, one stacked bar per train;
+  * ``render_returns_stack`` — the share of each well's cells whose pulses
+    returned to baseline 5, 4 or at most 3 times per train, one stacked bar
+    per well, grouped by train;
   * ``render_pulse_profile`` — height (or width) per pulse, grouped by train
     with the rests shaded; one line per well, or the mean across wells;
   * ``render_within_train_curves`` — height / pulse 1 of the train against
@@ -27,6 +28,7 @@ Every figure is made for all cells and for responders only (file suffix
 Holm-adjusted across the tests each panel draws (``common.stats.holm_panel``).
 """
 import numpy as np
+from matplotlib.patches import Patch
 
 from common.stats import holm_panel
 from plots.response_violins import draw_chance_stars, draw_train_bracket
@@ -49,9 +51,9 @@ CELL_SETS = [
 ]
 
 # Train means also drawn over their per-cell values
-SUPERPLOT_MEASURES = ("height", "width", "returns")
+SUPERPLOT_MEASURES = ("height", "width", "returns", "anticipation")
 # Train means also drawn as grouped bars, one per well (discrete per-cell scores)
-BAR_MEASURES = ("net_height", "net_width", "anticipation")
+BAR_MEASURES = ("net_height", "net_width")
 
 # Returns-per-train bins, top to bottom of the stacked bars: (pulses that
 # did NOT return, low, high), label
@@ -238,8 +240,8 @@ def render_train_bars(ax, payload, spec, *, fill):
 
 
 def returns_shares(cell_values, n_per_train):
-    """``(n_bins, n_trains)`` share of cells per returns bin (``RETURNS_BINS``),
-    each well's shares first, then the mean across wells."""
+    """``(n_wells, n_bins, n_trains)`` share of each well's cells per returns
+    bin (``RETURNS_BINS``)."""
     shares = []
     for v in cell_values:
         v = np.asarray(v, dtype=float)
@@ -247,29 +249,44 @@ def returns_shares(cell_values, n_per_train):
         rows = [(v >= n_per_train - hi) & (v <= n_per_train - lo) & ok
                 for lo, hi, _ in RETURNS_BINS]
         shares.append(np.array([r.sum(axis=0) for r in rows]) / ok.sum(axis=0))
-    return np.mean(shares, axis=0)
+    return np.array(shares)
 
 
 def render_returns_stack(ax, payload, spec, *, fill):
-    """Returns to baseline as one stacked bar per train: the share of cells
-    whose pulses returned 5, 4 or at most 3 times (mean of the wells' shares).
-    Each band is labeled inside the first bar; the first→last bracket is the
-    replicate-level test on the mean returns (``train_p``)."""
+    """Returns to baseline as one stacked bar per well, grouped by train: the
+    share of the well's cells whose pulses returned 5, 4 or at most 3 times.
+    Each bar is labeled with its well's letter, the train number under the
+    middle one; the bands are keyed above the bars. The first→last bracket is
+    the replicate-level test on the mean returns (``train_p``)."""
     P = PLOT_PARAMS
     clean_axes(ax)
-    k = payload["n_per_train"]
-    shares = returns_shares(payload["cell_values"], k) * 100
-    train_x = np.arange(shares.shape[1])
-    bottom = np.zeros(shares.shape[1])
-    for (lo, hi, label), color, row in zip(RETURNS_BINS, P["returns_bin_colors"], shares):
-        ax.bar(train_x, row, bottom=bottom, width=P["returns_bar_width"], color=color,
-               edgecolor="white", linewidth=1.0, zorder=2)
-        ax.text(train_x[0], bottom[0] + row[0] / 2, label, ha="center", va="center",
-                fontsize=P["tick_fontsize"], color="white" if lo == 0 else "#222222")
-        bottom += row
-    ax.set_ylim(0, 100)
-    ax.set_xticks(train_x)
-    ax.set_xticklabels([f"Train {t + 1}" for t in train_x])
+    shares = returns_shares(payload["cell_values"], payload["n_per_train"]) * 100
+    n_wells, _, n_tr = shares.shape
+    train_x = np.arange(n_tr)
+    slot = P["train_bar_group_width"] / n_wells
+    dx = (np.arange(n_wells) - (n_wells - 1) / 2) * slot
+    for wi in range(n_wells):
+        bottom = np.zeros(n_tr)
+        for color, row in zip(P["returns_bin_colors"], shares[wi]):
+            ax.bar(train_x + dx[wi], row, bottom=bottom,
+                   width=slot * P["returns_bar_width"], color=color,
+                   edgecolor="white", linewidth=1.0, zorder=2)
+            bottom += row
+    letters = [chr(ord("A") + wi) for wi in range(n_wells)]
+    ax.set_xticks((train_x[:, None] + dx[None, :]).ravel())
+    ax.set_xticklabels([f"{letters[wi]}\n{t + 1}" if wi == n_wells // 2 else letters[wi]
+                        for t in train_x for wi in range(n_wells)])
+    ax.tick_params(axis="x", length=0)
+    # The band key sits in the headroom above 100 %, off the scale
+    ax.set_ylim(0, 100 + P["returns_key_headroom"])
+    ax.set_yticks(np.arange(0, 101, 20))
+    ax.spines["left"].set_bounds(0, 100)
+    key = [Patch(facecolor=color, edgecolor=P["returns_key_edge_color"],
+                 linewidth=0.5, label=label)
+           for (_, _, label), color in zip(RETURNS_BINS, P["returns_bin_colors"])]
+    ax.legend(handles=key, loc="upper center", ncols=len(key), frameon=False,
+              fontsize=P["legend_fontsize"], handlelength=0.9, handleheight=0.9,
+              handletextpad=0.3, columnspacing=0.8, borderaxespad=0.0);
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
