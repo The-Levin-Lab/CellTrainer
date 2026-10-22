@@ -1,5 +1,13 @@
 """Single source of truth for preprint figure style, sizing, and typography."""
+import glob
+import os
+import re
+import sys
+import warnings
+
 import matplotlib as mpl
+from matplotlib import font_manager
+from matplotlib.text import Text
 
 
 # =============================================================================
@@ -9,6 +17,7 @@ import matplotlib as mpl
 WIDTH_FULL = 6.5          # full text width (default for all figures)
 WIDTH_TWO_THIRDS = 4.33
 WIDTH_HALF = 3.25         # small side panels
+WIDTH_DOUBLE = 7.2        # Nature double column (183 mm), the widest allowed
 
 DPI = 600                 # 600 for line/plot-heavy figures (everything here)
 
@@ -30,6 +39,7 @@ PLOT_PARAMS = {
     "width_full": WIDTH_FULL,
     "width_two_thirds": WIDTH_TWO_THIRDS,
     "width_half": WIDTH_HALF,
+    "width_double": WIDTH_DOUBLE,
     # Default figure sizes at final width. Single-panel plots use "figsize";
     # the wider/stacked multi-panel trace figures start from "figsize_wide".
     "figsize": (WIDTH_FULL, 3.9),
@@ -46,7 +56,7 @@ PLOT_PARAMS = {
     "legend_fontsize_large": FONT_LEGEND_LARGE,
     "suptitle_fontsize": FONT_SUPTITLE,
 
-    # --- panel letters (a, b, c, d). Use the SAME spec in Inkscape. ---
+    # --- panel letters (a, b, c, d; lowercase per Nature). Use the SAME spec in Inkscape. ---
     "panel_label_size": 11,
     "panel_label_weight": "bold",
     "panel_label_x": -0.12,     # axes-fraction offset; nudge per layout if clipped
@@ -146,7 +156,8 @@ PLOT_PARAMS_HW_LOG = {
     "line_lw": 1.2,
     "acid_color": "#c0392b",
     "acid_lw": 0.8,
-    "setpoint_colors": ["#e67e22", "#1a9d51", "#9b59b6", "#3498db", "#f1c40f"],
+    # No green: the bands sit beside the red acid shading (red-green unsafe)
+    "setpoint_colors": ["#e67e22", "#6e6e6e", "#9b59b6", "#3498db", "#f1c40f"],
     "setpoint_alpha": 0.22,
     "setpoint_lw": 1.1,
 }
@@ -155,9 +166,15 @@ PLOT_PARAMS_HW_LOG = {
 # rcParams that must be identical for every figure
 _RC = {
     "font.family": "sans-serif",
-    "font.sans-serif": ["Arial", "Liberation Sans", "Nimbus Sans",
-                        "Helvetica", "DejaVu Sans"],
-    "mathtext.fontset": "dejavusans",
+    "font.sans-serif": ["Arial", "Helvetica", "Liberation Sans", "Nimbus Sans",
+                        "DejaVu Sans"],
+    # Math text (the F₀ subscript, see typeset_figure) in the same Arial
+    "mathtext.fontset": "custom",
+    "mathtext.rm": "Arial",
+    "mathtext.sf": "Arial",
+    "mathtext.it": "Arial:italic",
+    "mathtext.bf": "Arial:bold",
+    "mathtext.cal": "Arial",
 
     "font.size": FONT_BASE,
     "axes.titlesize": FONT_TITLE,
@@ -189,13 +206,48 @@ _RC = {
 }
 
 
+def _register_conda_fonts():
+    """Register the env's bundled fonts (conda-forge ``mscorefonts`` puts Arial
+    in ``<prefix>/fonts``, which matplotlib does not scan) and warn when Arial
+    still can't be found, since the journal requires Arial or Helvetica."""
+    known = {f.fname for f in font_manager.fontManager.ttflist}
+    for path in glob.glob(os.path.join(sys.prefix, "fonts", "arial*.ttf")):
+        if path not in known:
+            font_manager.fontManager.addfont(path)
+    try:
+        font_manager.findfont("Arial", fallback_to_default=False)
+    except ValueError:
+        warnings.warn("Arial not found; figures fall back to Liberation Sans. "
+                      "Install it with: conda install -c conda-forge mscorefonts")
+
+
 def apply_style():
     """Apply the shared rcParams. Call once at the top of the plotting run."""
+    _register_conda_fonts()
     mpl.rcParams.update(_RC)
 
 
+_DFF_RE = re.compile(r"[dΔ]F/F[0₀]?")
+
+
+def journal_text(s):
+    """Text as the journal prints it: ``dF/F0`` / ``dF/F₀`` become ``ΔF/F₀``
+    (cached labels from older analysis runs still say dF/F)."""
+    return _DFF_RE.sub("ΔF/F₀", s)
+
+
+def typeset_figure(fig):
+    """Apply ``journal_text`` to every text artist in ``fig`` and set the
+    subscript ₀, which Arial lacks, as an Arial math subscript."""
+    for t in fig.findobj(Text):
+        s = t.get_text()
+        new = journal_text(s).replace("₀", r"$_\mathregular{0}$")
+        if new != s:
+            t.set_text(new)
+
+
 def add_panel_label(ax, label, params=PLOT_PARAMS):
-    """Add a bold panel letter (a, b, ...) at the top-left of an axes."""
+    """Add a bold lowercase panel letter (a, b, ...) at the top-left of an axes."""
     ax.text(
         params["panel_label_x"], params["panel_label_y"], label,
         transform=ax.transAxes,

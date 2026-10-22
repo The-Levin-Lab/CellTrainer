@@ -16,9 +16,9 @@ def _add(key, spec):
 
 
 # =============================================================================
-# dF/F0  (plots/dff.py)
+# ΔF/F₀  (plots/dff.py)
 # =============================================================================
-# Shared standalone suptitle for the decomposed corrected / dF/F0 trace panels
+# Shared standalone suptitle for the decomposed corrected / ΔF/F₀ trace panels
 _SUP_DFF = "{exp_name} / {ch} — {cell_str}, {n_stims} stims"
 _LEGEND_DFF_TRACE = {"mean": "Mean"}
 
@@ -26,21 +26,21 @@ _add("dff_raw", FigureSpec(
     id="{ch}_dff_raw{subset_suffix}", analysis="dff", scope="channel_subset",
     render=_dff.render_dff_trace,
     title="Corrected fluorescence",
-    xlabel="time (min)", ylabel="corrected fluorescence",
+    xlabel="Time (min)", ylabel="Corrected fluorescence",
     suptitle=_SUP_DFF, legend=_LEGEND_DFF_TRACE,
 ))
 _add("dff_norm", FigureSpec(
     id="{ch}_dff_norm{subset_suffix}", analysis="dff", scope="channel_subset",
     render=_dff.render_dff_trace,
-    title="dF/F₀  ({f0_note})",
-    xlabel="time (min)", ylabel="fluorescence",
+    title="ΔF/F₀  ({f0_note})",
+    xlabel="Time (min)", ylabel="Fluorescence (ΔF/F₀)",
     suptitle=_SUP_DFF, legend=_LEGEND_DFF_TRACE,
 ))
 _add("dff_mean_pooled_responders", FigureSpec(
     id="dff_mean_pooled_responders", analysis="dff", scope="experiment",
     render=_dff.render_dff_mean_pooled,
     title="Mean fluorescence of responder cells ({cell_line})",
-    xlabel="time (min)", ylabel="fluorescence",
+    xlabel="Time (min)", ylabel="Fluorescence (ΔF/F₀)",
     legend={"sem": "±1 SEM", "mean": "Pooled mean ({n_total} cells)"},
 ))
 # Cadence-thinned experiments, every frame kept (Fig 8 trace, display only)
@@ -48,15 +48,15 @@ _add("dff_mean_pooled_responders_unthinned", FigureSpec(
     id="dff_mean_pooled_responders_unthinned", analysis="dff",
     scope="experiment", render=_dff.render_dff_mean_pooled,
     title="Mean fluorescence of responder cells ({cell_line})",
-    xlabel="time (min)", ylabel="fluorescence",
+    xlabel="Time (min)", ylabel="Fluorescence (ΔF/F₀)",
     legend={"sem": "±1 SEM", "mean": "Pooled mean ({n_total} cells)"},
 ))
 # Exploratory: experiments with "exploratory_figures" only
 _add("dff_pooled_traces", FigureSpec(
     id="dff_pooled_traces", analysis="dff", scope="experiment",
     render=_dff.render_dff_pooled_traces,
-    title="{exp_name} — pooled dF/F₀ traces, all cells\n[{per_ch_str}]",
-    xlabel="time (min)", ylabel="dF/F₀  (pooled across channels)",
+    title="{exp_name} — pooled ΔF/F₀ traces, all cells\n[{per_ch_str}]",
+    xlabel="Time (min)", ylabel="ΔF/F₀  (pooled across channels)",
     legend={"mean": "Pooled mean ({n_total} cells)"},
 ))
 
@@ -92,7 +92,7 @@ _add("average_peak_responders_stim8", FigureSpec(
     id="average_peak_responders_stim8", analysis="average_peak",
     scope="experiment", render=_avg.render_average_peak_stim8,
     title="Mean response to stimulus #8 ({cell_line})",
-    xlabel="Time since stimulus onset (min)", ylabel="dF/F₀",
+    xlabel="Time since stimulus onset (min)", ylabel="Fluorescence (ΔF/F₀)",
     legend={"band": "Mean ± 3 SEM",
             "mean": "Average peak (n={n_seg} responders)"},
 ))
@@ -101,7 +101,7 @@ _add("average_peak_responders_stim8_unthinned", FigureSpec(
     id="average_peak_responders_stim8_unthinned", analysis="average_peak",
     scope="experiment", render=_avg.render_average_peak_stim8,
     title="Mean response to stimulus #8 ({cell_line})",
-    xlabel="Time since stimulus onset (min)", ylabel="dF/F₀",
+    xlabel="Time since stimulus onset (min)", ylabel="Fluorescence (ΔF/F₀)",
     legend={"band": "Mean ± 3 SEM",
             "mean": "Average peak (n={n_seg} responders)"},
 ))
@@ -162,7 +162,7 @@ _add("train_dyn_height", FigureSpec(
     id="train_dynamics_height{subset_suffix}", analysis="train_dynamics",
     scope="experiment", render=_violins.render_train_means,
     title="Height",
-    xlabel="Stimulus train", ylabel="Response height (dF/F₀, max − baseline)",
+    xlabel="Stimulus train", ylabel="Response height (ΔF/F₀, max − baseline)",
     suptitle=_SUP_TRAIN_DYN, legend=_LEGEND_TRAIN_DYN,
 ))
 _add("train_dyn_width", FigureSpec(
@@ -202,7 +202,7 @@ _add("train_dyn_anticipation", FigureSpec(
     legend={"rep": "Rep {rep_num}", "chance": "Rest mean"},
 ))
 for _measure, _title, _ylabel, _render in (
-    ("height", "Height", "Response height (dF/F₀, max − baseline)",
+    ("height", "Height", "Response height (ΔF/F₀, max − baseline)",
      _train_dyn.render_train_superplot),
     ("width", "Width", "Response width (min)", _train_dyn.render_train_superplot),
     ("returns", "Returns to baseline", "Cells (%) by pulses returning to baseline",
@@ -232,7 +232,7 @@ _add("train_dyn_pulse_wells", FigureSpec(
     id="train_dynamics_pulse_profile_wells{subset_suffix}", analysis="train_dynamics",
     scope="experiment", render=_train_dyn.render_pulse_profile,
     title="Height per pulse",
-    xlabel="Pulse within train", ylabel="Response height (dF/F₀, max − baseline)",
+    xlabel="Pulse within train", ylabel="Response height (ΔF/F₀, max − baseline)",
     suptitle=_SUP_TRAIN_DYN, legend={"line": "Rep {rep_num}"},
 ))
 _add("train_dyn_pulse_wells_width", FigureSpec(
@@ -246,7 +246,7 @@ _add("train_dyn_pulse_mean", FigureSpec(
     id="train_dynamics_pulse_profile_mean{subset_suffix}", analysis="train_dynamics",
     scope="experiment", render=_train_dyn.render_pulse_profile,
     title="{cells_label}",
-    xlabel="Pulse within train", ylabel="Response height (dF/F₀, max − baseline)",
+    xlabel="Pulse within train", ylabel="Response height (ΔF/F₀, max − baseline)",
     suptitle="{exp_name} — cadence-matched height per pulse, "
              "mean ± SEM across {n_wells} wells",
 ))
@@ -268,7 +268,7 @@ _add("nrk_hardware_log", FigureSpec(
     id="{ch}_hw_lum_log", analysis="nrk_hardware_log", scope="channel",
     render=_nrk_hw.render_nrk_hardware_log, figsize=(6.5, 2.8),
     title="Controlled mean fluorescence chamber {chamber}",
-    xlabel="time (min)", ylabel="fluorescence",
+    xlabel="Time (min)", ylabel="Fluorescence (a.u.)",
     legend={
         "setpoint_band": "Setpoint {sp:.2f}",
         "mean": "Mean fluorescence",

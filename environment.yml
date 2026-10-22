@@ -17,6 +17,7 @@ dependencies:
   - imageio=2.35.1
   - tqdm=4.67.1
   - pyyaml=6.0.1
+  - mscorefonts=0.0.1   # Arial for the figures (journal font)
   - pip
   - pip:
       - msgpack==1.1.2

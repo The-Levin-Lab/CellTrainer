@@ -4,8 +4,8 @@
 DMSO experiments only. For each DMSO experiment the responder cells' response
 segment to stimulus #STIM8_INDEX — the dF/F0 trace from the stimulus onset to
 ``SEGMENT_MINUTES`` (10 min) later, the DMSO inter-stimulus interval — is
-pooled across channels and resampled onto a common 0-10 min grid. This step
-writes only the RAW stacked segments the average-peak figure displays
+pooled across channels by frame position after onset (no resampling). This
+step writes only the RAW stacked segments the average-peak figure displays
 (``stim8_stacked``, plus ``stim8_stacked_unthinned`` over every frame for
 cadence-thinned experiments); the coverage clip and mean ± SEM are render-side.
 """
@@ -31,20 +31,23 @@ from io_utils import lum_dict_to_df
 # Window grabbed after each stimulus onset — the DMSO inter-stimulus interval
 # (stims within a train are 10 min apart, so this is "until the next peak").
 SEGMENT_MINUTES = 10.0
-GRID_POINTS = 100
 STIM8_INDEX = 8
+# Channels are pooled by frame position, so their frames since onset must line
+# up. The cadence-thinned C2C12 recording keeps each channel's own train-1
+# pattern (offsets up to ~43 s apart) and is not cached; every frame lines up
+# within ~1 s.
+MAX_OFFSET_SPREAD_S = 5.0
 
 
-def _channel_peak_segments(state, exp_name, ch, cfg, grid, *,
+def _channel_peak_segments(state, exp_name, ch, cfg, *,
                            responder_mask, stim_indices,
                            lum_key="corrected_lum"):
-    """Resampled dF/F0 peak segments for one channel.
+    """dF/F0 peak segments for one channel, at the acquired frames.
 
-    Returns a list with one ``(n_cells, GRID_POINTS)`` array per stimulus —
-    every cell's dF/F0 from the stim onset to ``SEGMENT_MINUTES`` later,
-    resampled onto ``grid`` (relative minutes since onset). Grid points beyond
-    a segment's actual extent (e.g. the final stim near the experiment end)
-    are left NaN so they drop out of the mean.
+    Returns a list with one ``(segment, offset_min)`` pair per stimulus:
+    ``segment`` is every responder cell's dF/F0 at the frames from the stim
+    onset to ``SEGMENT_MINUTES`` later, ``(n_cells, n_frames)``, and
+    ``offset_min`` is each of those frames' minutes since onset.
 
     ``responder_mask`` (aligned to the corrected-lum ``CellID`` order) filters
     the segments to responder cells; ``stim_indices`` (0-based stimulus
@@ -82,40 +85,44 @@ def _channel_peak_segments(state, exp_name, ch, cfg, grid, *,
         )[0]
         if seg_cols.size < 2:
             continue
-        rel = minutes[seg_cols] - stim_min
-        seg = dff[:, seg_cols]
-        resampled = np.full((seg.shape[0], grid.size), np.nan)
-        for i in range(seg.shape[0]):
-            resampled[i] = np.interp(
-                grid, rel, seg[i], left=np.nan, right=np.nan,
-            )
-        segments.append(resampled)
+        segments.append((dff[:, seg_cols], minutes[seg_cols] - stim_min))
     return segments
 
 
-def _pooled_stim8_segments(state, exp_name, cfg, grid, responder_masks,
+def _pooled_stim8_segments(state, exp_name, cfg, responder_masks,
                            lum_key="corrected_lum"):
     """Responder dF/F0 segments for stimulus ``STIM8_INDEX``, pooled per channel.
 
-    Returns a stacked ``(n_segments, GRID_POINTS)`` array — one row per
-    responder cell per channel for the single stim-#8 response window — or
-    ``None`` when the stimulus is absent or has no responders.
+    Channels are stacked by frame position after onset, not resampled: column
+    k is each segment's k-th frame since onset, NaN past a segment's end.
+    Returns ``(stacked, offset_min, spread_s)`` — the ``(n_segments,
+    n_frames)`` array, each column's median minutes since onset across
+    segments, and the largest across-segment spread of a column's offset in
+    seconds — or ``None`` when the stimulus is absent or has no responders.
     """
-    rows = []
+    segs = []
     for ch in cfg["channels"]:
         ch_mask = responder_masks.get((exp_name, ch))
         if ch_mask is None or not np.any(ch_mask):
             continue
-        rows.extend(
+        segs.extend(
             _channel_peak_segments(
-                state, exp_name, ch, cfg, grid,
+                state, exp_name, ch, cfg,
                 responder_mask=ch_mask, stim_indices=(STIM8_INDEX - 1,),
                 lum_key=lum_key,
             )
         )
-    if not rows:
+    if not segs:
         return None
-    return np.vstack(rows)
+    n_cols = max(seg.shape[1] for seg, _ in segs)
+    stacked, offsets = [], []
+    for seg, off in segs:
+        pad = n_cols - seg.shape[1]
+        stacked.append(np.pad(seg, ((0, 0), (0, pad)), constant_values=np.nan))
+        offsets.append(np.pad(off, (0, pad), constant_values=np.nan))
+    offsets = np.vstack(offsets)
+    spread_s = float(np.nanmax(np.nanmax(offsets, 0) - np.nanmin(offsets, 0))) * 60
+    return np.vstack(stacked), np.nanmedian(offsets, axis=0), spread_s
 
 
 def analyze(experiments, state):
@@ -125,38 +132,52 @@ def analyze(experiments, state):
     everything else is a no-op (mirrors the source's skip). The segments are
     cached without the render-side coverage clip.
     """
-    grid = np.linspace(0.0, SEGMENT_MINUTES, GRID_POINTS)
     responder_masks = get_responder_masks(experiments, state)
 
     for exp_name, cfg in experiments.items():
         if cfg.get("response_direction") != "increase":
             continue  # DMSO-only
 
-        stim8_stacked = _pooled_stim8_segments(
-            state, exp_name, cfg, grid, responder_masks
-        )
-        if stim8_stacked is None:
+        pooled = _pooled_stim8_segments(state, exp_name, cfg, responder_masks)
+        if pooled is None:
             print(
                 f"{exp_name}: no stim-#{STIM8_INDEX} responder segments — "
                 "skipping average-peak cache."
             )
             continue
+        stim8_stacked, offset_min, spread_s = pooled
+        print(f"  {exp_name}: frame offsets since onset differ by "
+              f"≤ {spread_s:.1f} s across channels")
+        if spread_s > MAX_OFFSET_SPREAD_S:
+            print(f"  {exp_name}: frames do not line up across channels — "
+                  "segments not cached")
+            stim8_stacked = offset_min = None
 
         data = {
-            "grid": grid,
+            "offset_min": offset_min,
             "stim8_stacked": stim8_stacked,
             "n_channels": int(len(cfg["channels"])),
         }
         # Cadence-thinned experiments: the same segments at every frame too
         # (Fig 8 trace, display only)
         if exp_name in state.get("corrected_lum_unthinned", {}):
-            data["stim8_stacked_unthinned"] = _pooled_stim8_segments(
-                state, exp_name, cfg, grid, responder_masks,
+            unthinned = _pooled_stim8_segments(
+                state, exp_name, cfg, responder_masks,
                 lum_key="corrected_lum_unthinned")
+            print(f"  {exp_name} (every frame): frame offsets since onset "
+                  f"differ by ≤ {unthinned[2]:.1f} s across channels")
+            if unthinned[2] > MAX_OFFSET_SPREAD_S:
+                raise RuntimeError(
+                    f"{exp_name}: every-frame segments do not line up across "
+                    "channels")
+            data["stim8_stacked_unthinned"] = unthinned[0]
+            data["offset_min_unthinned"] = unthinned[1]
+        n_seg = next(d.shape[0] for d in (stim8_stacked,
+                     data.get("stim8_stacked_unthinned")) if d is not None)
         meta = {
             "cell_line": cell_line_label(exp_name),
             "exp_name": exp_name,
-            "n_seg_stim8": int(stim8_stacked.shape[0]),
+            "n_seg_stim8": int(n_seg),
         }
         save_analysis_cache(data, exp_name, "average_peak", meta=meta)
         print(

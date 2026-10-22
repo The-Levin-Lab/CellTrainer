@@ -193,13 +193,15 @@ themselves likewise cannot be re-run.
   mean response over all of a chamber's stimuli, and the null is the same mean
   over as many randomly placed pseudo-stimuli, so for NRK it is a mean of 4
   (chamber A) or 2 (B, C, D) pseudo-stimuli, against 15 for C2C12 and PC-3.
-- **Learning scores are population-level results.** The significance reported
-  for habituation, sensitization and anticipation is a two-tailed permutation
-  test on the population mean score: the fraction of shuffled-order means that
-  sit farther from the null mean than the observed mean does. After
-  Benjamini–Hochberg correction across cells, no individual cell's
-  habituation or sensitization score reaches q < 0.05 in either DMSO
-  experiment, so the data support statements about the population, not about
-  particular cells.
+- **Train-dynamics tests use chambers as replicates, not cells.** Each
+  measure (height, width, their net trend scores, returns to baseline,
+  anticipation) is first averaged over a chamber's cells, and the tests run on
+  those per-chamber means: a two-sided one-sample t-test across the three
+  C2C12 chambers of the last − first train difference, and, for the net trend
+  scores and anticipation, of each train's mean against 0. P-values are
+  uncorrected. PC-3 is a single chamber, so its train dynamics carry no
+  p-values. Version 1 of this bundle described per-cell learning scores
+  (habituation, sensitization, anticipation) tested against a cell-level
+  permutation null; that analysis has been removed.
 - `CHECKSUMS.sha256` covers every file in the bundle:
   `sha256sum -c CHECKSUMS.sha256`.

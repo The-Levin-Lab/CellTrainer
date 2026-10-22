@@ -29,9 +29,9 @@ mosaics are unchanged):
   the render function drew is removed entirely.
 * ``hide_ticks`` — ``True`` (every cell) or a list of mosaic keys to strip of
   both x- and y-axis tick marks AND tick labels (the axis labels stay).
-* ``panel_labels`` — set ``False`` to suppress the A/B/C… panel letters (e.g.
-  when each panel's title already names it). Letters are the upper-cased
-  mosaic keys unless ``panel_letters`` says otherwise.
+* ``panel_labels`` — set ``False`` to suppress the a/b/c… panel letters (e.g.
+  when each panel's title already names it). Letters are the mosaic keys
+  (lowercase, Nature style) unless ``panel_letters`` says otherwise.
 * ``panel_letters`` — ``{mosaic_key: letter}`` overriding the printed letter,
   e.g. to match a preprint figure whose first panels are not generated here.
 * ``hide_panel_letters`` — list of mosaic keys whose letter is not drawn; the
@@ -45,6 +45,8 @@ mosaics are unchanged):
   (default ``PLOT_PARAMS["axis_label_fontsize"]`` = 8).
 * ``box_aspect`` — ``{mosaic_key: float}`` forcing the axes box height/width
   ratio (1.0 = square; >1 = taller & narrower, visually squishing the x-axis).
+* ``anchor`` — ``{mosaic_key: loc}`` placing a ``box_aspect`` cell inside its
+  slot (e.g. ``"N"`` pins it to the top, level with its row neighbors).
 * ``replicate_colors`` — ``{mosaic_key: [color, ...]}`` drawing that cell's
   per-replicate lines in this palette instead of ``PLOT_PARAMS["replicate_greens"]``.
 * ``markersize`` — ``{mosaic_key: pt}`` resizing every data marker the render
@@ -73,7 +75,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common.io_paths import fig_path, load_analysis_cache, save_fig   
 from figures_spec import FIGURES   
-from style import PLOT_PARAMS, add_panel_label, apply_style   
+from style import PLOT_PARAMS, add_panel_label, apply_style, typeset_figure   
 
 from plots import (   
     average_peak, clustering, correlation_distance, dff, nrk_hardware_log,
@@ -95,7 +97,7 @@ MOSAICS = {
     "dff_stack_ch1": {
         "layout": [["a"], ["b"]],
         "figsize": (PLOT_PARAMS["width_full"], 8.0),
-        "suptitle": "{exp_name} / channel 1 — corrected + dF/F₀",
+        "suptitle": "{exp_name} / channel 1 — corrected + ΔF/F₀",
         "cells": {
             "a": ("dff_raw", {"ch": "channel 1", "subset_suffix": ""}),
             "b": ("dff_norm", {"ch": "channel 1", "subset_suffix": ""}),
@@ -109,9 +111,9 @@ MOSAICS = {
         "experiments": ["c2c12_dmso_09APR26"],
         # Pooled-responder panel (d) a touch taller; chamber traces shorter
         "gridspec_kw": {"height_ratios": [1.0, 1.0, 1.0, 1.4]},
-        # Preprint Fig 5: A is the schematic; one B covers the three chamber
-        # panels, C is the pooled responder mean
-        "panel_letters": {"a": "B", "b": "B", "c": "B", "d": "C"},
+        # Preprint Fig 5: a is the schematic; one b covers the three chamber
+        # panels, c is the pooled responder mean
+        "panel_letters": {"a": "b", "b": "b", "c": "b", "d": "c"},
         "hide_panel_letters": ["b", "c"],
         "titles": {"a": "Chamber A", "b": "Chamber B", "c": "Chamber C"},
         "legend_loc": {"a": "upper left", "b": "upper left", "c": "upper left"},
@@ -129,16 +131,18 @@ MOSAICS = {
     "c2c12_corr_pca_responses": {
         "preprint_fig": 6,
         "layout": [["a", "b"], ["c", "c"]],
-        "figsize": (9.5, 6.5),
+        "figsize": (PLOT_PARAMS["width_double"], 6.5),
         # PC-3 has every one of these panels too; without this a default
         # all-experiments run would overwrite Fig 6 with the PC-3 version
         "experiments": ["c2c12_dmso_09APR26"],
         "gridspec_kw": {"width_ratios": [1.6, 1.0]},
         "box_aspect": {"b": 1.0},
-        # Full-width C: smaller axes-fraction offset keeps its letter under A's
+        # Square b is shorter than its row; keep its top (and letter) level with a
+        "anchor": {"b": "N"},
+        # Full-width c: smaller axes-fraction offset keeps its letter under a's
         "panel_label_x": {"c": -0.07},
         "titles": {"c": "Single cell responses to each stimulus"},
-        "ylabels": {"c": "Peak height (dF/F₀)"},
+        "ylabels": {"c": "Peak height (ΔF/F₀)"},
         "cells": {
             "a": ("corr_vs_dist_combined_pearson", {}),
             "b": ("pooled_pca_only", {}),
@@ -153,7 +157,7 @@ MOSAICS = {
         "preprint_fig": 7,
         # One column; each block is its own sub-mosaic so its panels are
         # spaced by their own labels. The train-mean block is one 3-column grid
-        # so F/G line up under C/D
+        # so f/g line up under c/d
         "layout": [
             [[["a", "b"]]],
             [[["c", "d", "e"], ["f", "g", "h"]]],
@@ -169,8 +173,8 @@ MOSAICS = {
             "h": "Anticipation",
         },
         "ylabels": {
-            "a": "Height (dF/F₀)", "b": "Width (min)",
-            "c": "Height (dF/F₀)", "d": "Width (min)",
+            "a": "Height (ΔF/F₀)", "b": "Width (min)",
+            "c": "Height (ΔF/F₀)", "d": "Width (min)",
             "e": "Cells (%)",
             "f": "Trend score", "g": "Trend score",
             "h": "Rest z at +10 min",
@@ -184,11 +188,11 @@ MOSAICS = {
         "panel_label_x": {k: -0.3 for k in "cdefgh"},
         # Replicates in the train blues, Rep 1 darkest like the greens
         "replicate_colors": {k: PLOT_PARAMS["train_colors"][::-1] for k in "abcdefgh"},
-        # One replicate legend (panel A)
+        # One replicate legend (panel a)
         "hide_legend": ["b", "c", "d", "e", "f", "g", "h"],
         "legend_loc": {"a": "lower right"},
         "legend_ncol": {"a": 3},
-        # Room below the data for panel A's one-row legend
+        # Room below the data for panel a's one-row legend
         "ylims": {"a": (0.0, 1.0)},
         "cells": {
             "a": ("train_dyn_pulse_wells", {"subset_suffix": "_responders"}),
@@ -210,20 +214,16 @@ MOSAICS = {
         ],
         "figsize": (PLOT_PARAMS["width_full"], 5.0),
         "experiments": ["c2c12_dmso_09APR26"],
-        # Preprint Fig 8: A is the chamber images; B–E run down each column
-        "panel_letters": {"a": "B", "c": "C", "b": "D", "d": "E"},
+        # Preprint Fig 8: a is the chamber images; b–e run down each column
+        "panel_letters": {"a": "b", "c": "c", "b": "d", "d": "e"},
         "panel_label_x": {"b": -0.05, "d": -0.05},
         "legend_loc": {"a": "upper left", "b": "upper right", "d": "upper right"},
-        # Headroom so B's legend clears the full-frame-rate peaks
+        # Headroom so b's legend clears the full-frame-rate peaks
         "ylims": {"a": (-0.05, 0.6)},
-        "ylabels": {
-            "a": "fluorescence", "b": "fluorescence",
-            "c": "fluorescence", "d": "fluorescence",
-        },
         # C2C12 traces keep every frame (not cadence-thinned): display only,
         # the responders are still called on the thinned recording
         "cadence_note": (
-            "Traces B and D keep every frame (not thinned to train 1's frame "
+            "Traces b and d keep every frame (not thinned to train 1's frame "
             "pattern); responders were identified on the thinned recording "
             "(see Methods)."),
         "cells": {
@@ -235,7 +235,7 @@ MOSAICS = {
             "d": ("average_peak_responders_stim8", {}, "pc3_dmso_23MAR26"),
         },
     },
-    # c2c12 channel-3 dF/F₀ pair:
+    # c2c12 channel-3 ΔF/F₀ pair:
     "c2c12_ch3_dff_pair": {
         "preprint_fig": 4,
         "layout": [["a", ".", "b"]],
@@ -246,8 +246,8 @@ MOSAICS = {
         "hide_legend": True,
         "hide_ticks": True,
         "titles": {"a": "", "b": ""},
-        "xlabels": {"a": "time", "b": "time"},
-        "ylabels": {"a": "fluorescence", "b": "normalized fluorescence"},
+        "xlabels": {"a": "Time", "b": "Time"},
+        "ylabels": {"a": "Fluorescence", "b": "Normalized fluorescence"},
         "axis_label_fontsize": 12,
         "xlims": {"a": (0, 90), "b": (0, 90)},
         "cells": {
@@ -265,9 +265,9 @@ MOSAICS = {
         "figsize": (PLOT_PARAMS["width_full"], 4.0),
         "experiments": ["nrk_acid_13APR26"],
         "gridspec_kw": {"width_ratios": [1.0, 0.25, 1.0]},
-        # Preprint Fig 9: A–B are schematics; Pair 1 (chambers A, B) is C–D,
-        # Pair 2 (chambers C, D) is E–F
-        "panel_letters": {"a": "C", "c": "D", "b": "E", "d": "F"},
+        # Preprint Fig 9: a–b are schematics; Pair 1 (chambers A, B) is c–d,
+        # Pair 2 (chambers C, D) is e–f
+        "panel_letters": {"a": "c", "c": "d", "b": "e", "d": "f"},
         "legend_loc": {"b": "upper right", "d": "upper right"},
         "cells": {
             "a": ("nrk_hardware_log", {"ch": "channel 1 A"}),
@@ -276,7 +276,7 @@ MOSAICS = {
             "d": ("nrk_hardware_log", {"ch": "channel 2 D"}),
         },
     },
-    # NRK per-chamber dF/F₀ + correlation-vs-distance, one chamber per row:
+    # NRK per-chamber ΔF/F₀ + correlation-vs-distance, one chamber per row:
     "nrk_chambers_dff_corr": {
         "preprint_fig": 10,
         "layout": [
@@ -292,10 +292,6 @@ MOSAICS = {
             "c": "Single cell fluorescence: chamber C",
             "e": "Single cell fluorescence: chamber B",
             "g": "Single cell fluorescence: chamber D",
-        },
-        "ylabels": {
-            "a": "fluorescence (dF/F₀)", "c": "fluorescence (dF/F₀)",
-            "e": "fluorescence (dF/F₀)", "g": "fluorescence (dF/F₀)",
         },
         "legend_loc": {
             "a": "lower right", "c": "lower right",
@@ -352,7 +348,7 @@ def mosaic_filename(name):
 
 def panel_letter(m, mkey):
     """Letter printed on cell ``mkey`` of mosaic definition ``m``."""
-    return m.get("panel_letters", {}).get(mkey, mkey.upper())
+    return m.get("panel_letters", {}).get(mkey, mkey)
 
 
 def _find_instance(exp_name, spec_key, match):
@@ -442,6 +438,8 @@ def build_mosaic(name, exp_name):
             axd[mkey].set_ylabel(m["ylabels"][mkey], fontsize=label_fs)
         if mkey in m.get("box_aspect", {}):
             axd[mkey].set_box_aspect(m["box_aspect"][mkey])
+        if mkey in m.get("anchor", {}):
+            axd[mkey].set_anchor(m["anchor"][mkey])
         if mkey in m.get("xticklabels", {}):
             axd[mkey].set_xticklabels(m["xticklabels"][mkey])
         if mkey in m.get("markersize", {}):
@@ -486,6 +484,7 @@ def build_mosaic(name, exp_name):
             m["suptitle"].format(exp_name=exp_name),
             fontsize=PLOT_PARAMS["suptitle_fontsize"], fontweight="bold",
         )
+    typeset_figure(fig)
     # All mosaics are collected together in the shared <OUT_ROOT>/mosaics/ dir
     save_fig(fig, fig_path("mosaics", mosaic_filename(name)),
              dpi=PLOT_PARAMS["dpi"])

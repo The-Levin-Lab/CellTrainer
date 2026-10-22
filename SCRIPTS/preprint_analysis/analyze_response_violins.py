@@ -130,7 +130,7 @@ def _height_bundle(state, exp_name, cfg, *, signal, responder_masks):
     Returns ``None`` when the experiment's channels have differing stim counts
     (or no stims), matching the source ``continue`` skip.
     """
-    signal_label = "dF/F₀" if signal == "dff" else "Δ fluorescence"
+    signal_label = "ΔF/F₀" if signal == "dff" else "Δ fluorescence"
     direction = cfg.get("response_direction", "increase")
     extremum_label = "max" if direction == "increase" else "min"
     win_min = cfg.get("response_window_minutes")

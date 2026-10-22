@@ -45,7 +45,7 @@ from io_utils import lum_dict_to_df
 
 
 MIN_FRAMES_FOR_CORR = 5
-WINDOW_LABEL = "full dF/F0 time series"
+WINDOW_LABEL = "full ΔF/F₀ time series"
 
 
 def window_label(cfg):

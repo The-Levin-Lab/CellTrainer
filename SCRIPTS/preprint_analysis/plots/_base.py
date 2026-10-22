@@ -25,7 +25,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common.config import EXPERIMENTS
 from common.io_paths import fig_path, save_fig
-from style import PLOT_PARAMS, apply_style, FIGSIZE_DEFAULT   
+from style import PLOT_PARAMS, apply_style, typeset_figure, FIGSIZE_DEFAULT   
 
 @dataclass(frozen=True)
 class FigureSpec:
@@ -150,6 +150,7 @@ def make_standalone(spec, payload, fill):
             fontsize=PLOT_PARAMS["tick_fontsize"], color="#555555",
         )
         cv.set_wrap(True)
+    typeset_figure(fig)
     stem = spec.id.format(**fill)
     save_fig(fig, fig_path(fill["exp_name"], stem), dpi=PLOT_PARAMS["dpi"])
     plt.close(fig)

@@ -19,6 +19,7 @@ from common.stim_helpers import train_spacing_min
 from plots._base import sig_stars, title_of, xlabel_of, ylabel_of   
 from plots.mosaics import MOSAICS, _find_instance, mosaic_filename, panel_letter   
 from plots.response_violins import _SPLIT_LOG_YMIN
+from style import journal_text
 from plots.train_dynamics import returns_shares   
 
 def _known_experiments():
@@ -70,7 +71,7 @@ def _n_valid(mask, dists, corrs):
 def _facts_dff_trace(payload, fill, spec):
     n_cells = payload["mat"].shape[0]
     is_norm = spec.id.startswith("{ch}_dff_norm")
-    kind = ("dF/F₀ trace stack" if is_norm
+    kind = ("ΔF/F₀ trace stack" if is_norm
             else "Corrected-fluorescence trace stack")
     facts = [
         f"{n_cells} cells, {fill['ch']}; faint blue lines = individual cell "
@@ -79,7 +80,7 @@ def _facts_dff_trace(payload, fill, spec):
         f"(stimulus = {payload['stim_label']}).",
     ]
     if is_norm and fill.get("f0_note"):
-        facts.append(f"dF/F₀ baseline: {fill['f0_note']}.")
+        facts.append(f"ΔF/F₀ baseline: {fill['f0_note']}.")
     return kind, facts
 
 
@@ -94,7 +95,7 @@ def _facts_dff_pooled(payload, fill, spec):
     n_all = sum(n for _, n in payload["per_channel_counts"])
     n_ch = len(payload["per_channel_counts"])
     facts = [
-        f"Pooled mean dF/F₀ of {fill['n_total']} responder cells "
+        f"Pooled mean ΔF/F₀ of {fill['n_total']} responder cells "
         f"({fill['cell_line']}); shaded band = ±1 SEM.",
         f"Responders pooled across {n_ch} channel(s) "
         f"({fill['n_total']} of {n_all} cells imaged were responders).",
@@ -106,7 +107,7 @@ def _facts_dff_pooled(payload, fill, spec):
             f"{len(payload['spans'])} stimulus pulses shaded "
             f"(stimulus = {payload['stim_label']}); dashed line at 0."
         )
-    return "Pooled responder mean dF/F₀", facts
+    return "Pooled responder mean ΔF/F₀", facts
 
 
 def _facts_pca(payload, fill, spec):
@@ -291,13 +292,14 @@ def _bracket_lead(p):
 
 
 def _facts_avg_peak_stim8(payload, fill, spec):
-    grid = payload["grid"]
+    offset_min = payload["offset_min"]
     facts = [
         f"Mean response to stimulus #8 ({fill['cell_line']}); mean ± 3 SEM "
         f"over {fill['n_seg']} responders "
         f"(pooled over {fill['n_channels']} channel(s)).",
-        f"x-axis = time since stimulus onset, {grid.min():.0f}–"
-        f"{grid.max():.0f} min.",
+        f"x-axis = time since stimulus onset, {np.nanmin(offset_min):.0f}–"
+        f"{np.nanmax(offset_min):.0f} min; cells averaged at their acquired "
+        "frames, matched by frame position after each chamber's onset.",
     ]
     return "Stimulus-#8 responder average peak", facts
 
@@ -411,7 +413,7 @@ def _facts_train_dyn_anticipation(payload, fill, spec):
         f"after train {t + 1} = {m:+.2f} (p = {pc:.3g})"
         for t, (m, pc) in enumerate(zip(means.mean(axis=0), payload["p_chance"])))
     facts.append(
-        "Anticipation = each cell's dF/F₀ z-scored over the rest after a train "
+        "Anticipation = each cell's ΔF/F₀ z-scored over the rest after a train "
         "(end of the last pulse's response window to the next train's first "
         "pulse), read 10 min after the train's last response peak (median peak "
         "time across the well's cells). x = the train the rest follows; the "
@@ -516,11 +518,11 @@ FACTS_BY_SPEC = {
 # =============================================================================
 OVERVIEWS = {
     "c2c12_chambers_dff_stack": (
-        "C2C12 chamber stack: the three per-channel dF/F₀ trace panels "
-        "(relabeled Chamber A/B/C, together panel B) over the pooled "
-        "responder mean (panel C). The chamber panels share one x- and "
+        "C2C12 chamber stack: the three per-channel ΔF/F₀ trace panels "
+        "(relabeled Chamber A/B/C, together panel b) over the pooled "
+        "responder mean (panel c). The chamber panels share one x- and "
         "y-scale; the pooled panel has its own zoomed y-range. Preprint "
-        "panel A (schematic) is not generated here."),
+        "panel a (schematic) is not generated here."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
         "row; the single-cell response violins (all cells vs responders) "
@@ -528,11 +530,10 @@ OVERVIEWS = {
     "dmso_responder_overview": (
         "Cross-experiment DMSO responder overview: one cell line per row — "
         "the pooled responder-mean trace (left) beside its mean response to "
-        "stimulus #8 (right); C2C12 on top, PC-3 below. All y-axes relabeled "
-        "“fluorescence”."),
+        "stimulus #8 (right); C2C12 on top, PC-3 below."),
     "c2c12_ch3_dff_pair": (
-        "C2C12 channel-3 dF/F₀ pair, schematic style: the corrected-"
-        "fluorescence trace stack (left) beside its normalized dF/F₀ stack "
+        "C2C12 channel-3 ΔF/F₀ pair, schematic style: the corrected-"
+        "fluorescence trace stack (left) beside its normalized ΔF/F₀ stack "
         "(right). Stripped to bare traces — no title, legend, panel "
         "letters, or ticks; x clipped to the first 90 min."),
     "nrk_chambers_hw_log": (
@@ -540,15 +541,15 @@ OVERVIEWS = {
         "channel 1 (chambers A, C) on top, channel 2 (chambers B, D) below. "
         "Each panel keeps its own per-chamber y-scale."),
     "nrk_chambers_dff_corr": (
-        "NRK per-chamber dF/F₀ + correlation-vs-distance, one chamber per "
-        "row: the chamber's dF/F₀ trace stack (left) beside its pairwise "
+        "NRK per-chamber ΔF/F₀ + correlation-vs-distance, one chamber per "
+        "row: the chamber's ΔF/F₀ trace stack (left) beside its pairwise "
         "Pearson-r vs distance scatter (right). Rows: channel 1 chambers A, C "
         "then channel 2 chambers B, D. No shared y-scale."),
     "c2c12_train_dynamics": (
         "C2C12 train dynamics, responders only, wells as replicates. Height "
-        "(A) and width (B) per pulse for each well; train means of height and "
-        "width over every cell (C, D); share of cells by returns to baseline "
-        "(E); net trend scores (F, G) and anticipation (H), one bar per well."),
+        "(a) and width (b) per pulse for each well; train means of height and "
+        "width over every cell (c, d); share of cells by returns to baseline "
+        "(e); net trend scores (f, g) and anticipation (h), one bar per well."),
     "c2c12_pulse_profiles": (
         "C2C12 height per pulse, mean across the three wells: "
         "all cells (top) over responders only (bottom)."),
@@ -679,7 +680,7 @@ def build_caption(name, experiments):
     lines.append(_layout_sketch(m))
     lines.append("")
     if not panel_labels:
-        lines.append("(No A/B/C… letters are drawn on this figure; panels "
+        lines.append("(No a/b/c… letters are drawn on this figure; panels "
                      "are keyed below by their layout position / title.)")
         lines.append("")
 
@@ -734,7 +735,8 @@ def build_caption(name, experiments):
     lines.append("-" * 78)
     lines.append("Auto-generated by make_mosaic_captions.py from the analysis "
                  "caches; numbers match the figure's own computations.")
-    return "\n".join(lines) + "\n"
+    # Cached labels from older analysis runs still say dF/F
+    return journal_text("\n".join(lines) + "\n")
 
 
 def _wrap(text, width):
