@@ -137,6 +137,24 @@ def _corr_fit_line(label, n_pairs, slope, r):
             f"({n_pairs} cell pairs).")
 
 
+def _holm_mantel_line(tests):
+    """Caption line with the panel's Mantel p-values Holm-adjusted together.
+
+    ``tests`` is ``[(label, result)]``; results that are missing, flagged
+    ``insufficient`` or have no finite p are left out. Empty list when fewer
+    than two remain.
+    """
+    tested = [(label, res["p_value"]) for label, res in tests
+              if res and not res.get("insufficient")
+              and res.get("p_value") is not None and np.isfinite(res["p_value"])]
+    if len(tested) < 2:
+        return []
+    adj = holm_correction([p for _, p in tested])
+    return [f"    Holm-adjusted across the panel's {len(tested)} Mantel tests: "
+            + ", ".join(f"{label} p = {_fmt_p_mantel(a)}"
+                        for (label, _), a in zip(tested, adj)) + "."]
+
+
 def _facts_corr_channel(payload, fill, spec):
     """NRK per-chamber Pearson r vs distance (clean / caption legend)."""
     d, c = payload["pw_dist"], payload["pw_corr"]
@@ -167,6 +185,8 @@ def _facts_corr_channel(payload, fill, spec):
             f"    → Mantel p = {_fmt_p_mantel(m_all['p_value'])} "
             f"({m_all['n_perm']} perms, {m_all['n_cells']} cells)."
         )
+    facts += _holm_mantel_line([("responders", payload.get("mantel_rr")),
+                                ("all cells", m_all)])
     # All-pairs cloud
     if pc:
         facts.append(
@@ -204,6 +224,8 @@ def _facts_corr_combined(payload, fill, spec):
             f"{_fmt_p_mantel(p_all['p_value'])} (n = {p_all['n']} channels, "
             f"mean per-channel r = {p_all['mean_r']:.3f})."
         )
+    facts += _holm_mantel_line([("responders", payload.get("p_rr")),
+                                ("all cells", p_all)])
     n_pairs = _n_valid(np.ones(len(d), dtype=bool), d, c)
     facts.append(
         f"Gray points = all cell pairs ({n_pairs}), no fit line of their own; "
@@ -291,6 +313,13 @@ def _bracket_lead(p):
     return "No bracket (not significant); "
 
 
+def _p_text(raw, adj, n_tests):
+    """Raw p, plus its Holm-adjusted value when the panel draws several tests."""
+    if n_tests > 1:
+        return f"p = {raw:.3g}, Holm-adjusted {adj:.3g}"
+    return f"p = {raw:.3g}"
+
+
 def _facts_avg_peak_stim8(payload, fill, spec):
     offset_min = payload["offset_min"]
     facts = [
@@ -334,26 +363,37 @@ _CADENCE_NOTE = (
 _NO_METHOD_NOTES = {"c2c12_ch3_dff_pair"}
 
 
-def _facts_train_dyn_means(payload, fill, spec):
+def _facts_train_dyn_means(payload, fill, spec, unit="train"):
     means = np.asarray(payload["chan_train_means"], dtype=float)
     n_wells, n_tr = means.shape
     p = payload["train_p"]
+    n_tests = payload.get("n_tests", 1)
     diffs = ", ".join(f"{d:+.3g}" for d in payload["diffs"])
+    test = (f"Per-well T{n_tr} − T1: {diffs}. {_bracket_lead(p)}one-sample "
+            "t-test across wells, two-sided: "
+            f"{_p_text(payload.get('train_p_raw', p), p, n_tests)} ({sig_stars(p)}).")
+    if n_tests > 1:
+        test += (f" Holm adjustment covers the panel's {n_tests} tests (each "
+                 f"{unit} against its no-effect line, and T{n_tr} − T1); stars "
+                 "and bracket use the adjusted p.")
+    else:
+        test += " The panel's only test, so uncorrected."
     facts = [
         f"{fill['cells_label']}; one line per well (replicate), mean ± SEM "
         f"over its cells, {n_wells} wells × {n_tr} trains.",
-        f"Per-well T{n_tr} − T1: {diffs}. {_bracket_lead(p)}one-sample t-test "
-        f"across wells, two-sided, uncorrected: p = {p:.3g} ({sig_stars(p)}).",
+        test,
     ]
     if payload.get("chance") is not None:
         per_train = ", ".join(
-            f"train {t + 1} = {m:+.2f} (p = {pc:.3g})"
-            for t, (m, pc) in enumerate(zip(means.mean(axis=0), payload["p_chance"])))
+            f"train {t + 1} = {m:+.2f} ({_p_text(raw, adj, n_tests)})"
+            for t, (m, raw, adj) in enumerate(zip(
+                means.mean(axis=0), payload.get("p_chance_raw", payload["p_chance"]),
+                payload["p_chance"])))
         facts.append(
             "Net trend = new maxima − new minima within the train. Dashed "
             f"line = no trend ({payload['chance']:g}). Mean across wells, each "
             f"tested against {payload['chance']:g} (one-sample t, two-sided): "
-            f"{per_train}; star over a train = p < 0.05.")
+            f"{per_train}; star over a train = adjusted p < 0.05.")
     return "Cadence-matched train means", facts
 
 
@@ -407,11 +447,14 @@ def _facts_train_dyn_returns_stack(payload, fill, spec):
 
 def _facts_train_dyn_anticipation(payload, fill, spec):
     no_chance = {k: v for k, v in payload.items() if k not in ("chance", "p_chance")}
-    title, facts = _facts_train_dyn_means(no_chance, fill, spec)
+    title, facts = _facts_train_dyn_means(no_chance, fill, spec, unit="rest")
     means = np.asarray(payload["chan_train_means"], dtype=float)
     per_rest = ", ".join(
-        f"after train {t + 1} = {m:+.2f} (p = {pc:.3g})"
-        for t, (m, pc) in enumerate(zip(means.mean(axis=0), payload["p_chance"])))
+        f"after train {t + 1} = {m:+.2f} "
+        f"({_p_text(raw, adj, payload.get('n_tests', 1))})"
+        for t, (m, raw, adj) in enumerate(zip(
+            means.mean(axis=0), payload.get("p_chance_raw", payload["p_chance"]),
+            payload["p_chance"])))
     facts.append(
         "Anticipation = each cell's ΔF/F₀ z-scored over the rest after a train "
         "(end of the last pulse's response window to the next train's first "
@@ -419,7 +462,7 @@ def _facts_train_dyn_anticipation(payload, fill, spec):
         "time across the well's cells). x = the train the rest follows; the "
         "last train has no rest after it. Dashed line = the rest's own mean "
         f"(0). Mean across wells, each tested against 0 (one-sample t, "
-        f"two-sided): {per_rest}; star over a train = p < 0.05.")
+        f"two-sided): {per_rest}; star over a train = adjusted p < 0.05.")
     return "Anticipation", facts
 
 

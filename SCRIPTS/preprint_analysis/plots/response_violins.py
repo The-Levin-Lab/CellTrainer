@@ -302,6 +302,9 @@ def render_train_means(ax, payload, spec, *, fill):
     * ``chance`` — a no-trend level drawn as a dashed line. With ``p_chance``
       (one p-value per train), a star marks each train whose per-replicate
       means differ from it at p < 0.05.
+
+    Stars and bracket use the p-values as given; ``plots.train_dynamics``
+    passes them Holm-adjusted within the panel.
     """
     P = PLOT_PARAMS
     clean_axes(ax)

@@ -9,7 +9,8 @@ right level:
 * ``one_sample_t_dz`` — replicate-level comparisons across channels.
 * ``mantel_test`` — distance-vs-correlation tests that respect the
   non-independence of cell *pairs*.
-* ``holm_correction`` — multiple-comparison correction.
+* ``holm_correction`` — multiple-comparison correction; ``holm_panel``
+  applies it to the tests one train-means panel draws.
 * ``inferential_caveat`` — standardized figure footnote naming the unit of
   inference.
 
@@ -45,6 +46,20 @@ def holm_correction(pvalues):
     res[order] = adj
     out[finite] = res
     return out
+
+
+def holm_panel(p_chance, p_diff):
+    """Holm-adjust the tests one train-means panel draws, as one family: each
+    train against its no-effect level (``p_chance``, or None) and the
+    last − first change (``p_diff``).
+
+    Returns ``(p_chance_adj, p_diff_adj, n_tests)``. Without ``p_chance`` the
+    change is the panel's only test and keeps its p.
+    """
+    p = np.append([] if p_chance is None else p_chance, p_diff)
+    adj = holm_correction(p)
+    n_tests = int(np.isfinite(p).sum())
+    return (None if p_chance is None else adj[:-1]), float(adj[-1]), n_tests
 
 
 def sem(x):

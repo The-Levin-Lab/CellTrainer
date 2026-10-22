@@ -23,10 +23,12 @@ Reads ``analysis_cache/<exp>/train_dynamics.pkl`` (written by
     each curve's end.
 
 Every figure is made for all cells and for responders only (file suffix
-``_responders``).
+``_responders``). Stars and brackets on the train means mark p-values
+Holm-adjusted across the tests each panel draws (``common.stats.holm_panel``).
 """
 import numpy as np
 
+from common.stats import holm_panel
 from plots.response_violins import draw_chance_stars, draw_train_bracket
 from plots._base import (
     PLOT_PARAMS,
@@ -343,12 +345,17 @@ def iter_figures(blob, exp_name):
         }
         if n_wells >= 2:
             for measure, s in b["train_means"].items():
+                # Drawn p-values are Holm-adjusted within the panel; the raw
+                # ones are kept for the captions
+                p_chance, p_diff, n_tests = holm_panel(s["p_chance"], s["p_diff"])
                 payload = {
-                    "chan_train_means": s["means"], "train_p": s["p_diff"],
+                    "chan_train_means": s["means"], "train_p": p_diff,
+                    "train_p_raw": s["p_diff"], "n_tests": n_tests,
                     "sems": s["sems"], "diffs": s["diffs"],
                 }
                 if s["chance"] is not None:
-                    payload.update(chance=s["chance"], p_chance=s["p_chance"])
+                    payload.update(chance=s["chance"], p_chance=p_chance,
+                                   p_chance_raw=s["p_chance"])
                 yield (f"train_dyn_{measure}", payload, dict(fill))
                 if measure in SUPERPLOT_MEASURES:
                     yield (f"train_dyn_{measure}_cells",

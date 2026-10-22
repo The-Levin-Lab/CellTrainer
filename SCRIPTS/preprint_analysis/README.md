@@ -148,7 +148,13 @@ height, width and their net trend scores (new maxima − new minima), height and
 width per pulse, and within-train curves (height / pulse 1). `plots/train_dynamics.py`
 renders them; the train-mean panels reuse the preprint-v1 Figure 6D renderer,
 `plots/response_violins.render_train_means`. Preprint v2 Figure 7 (mosaic `c2c12_train_dynamics`) holds the 8
-responders-only train-dynamics panels. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
+responders-only train-dynamics panels. Their stars and brackets mark p-values
+Holm-adjusted across the tests each panel draws (`common.stats.holm_panel`);
+the captions give raw and adjusted p.
+
+`make_stats_table.py` writes every test drawn in Figures 6a, 7 and 10 (chamber
+values, estimate with 95% CI, t, df, Cohen's dz, raw and Holm-adjusted p) to
+`results/stats/supplementary_table_statistics.csv`, reading the caches only. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
 defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
 `run_aggregate_plots.sh`.
 

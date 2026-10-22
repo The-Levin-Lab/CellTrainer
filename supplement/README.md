@@ -198,10 +198,11 @@ themselves likewise cannot be re-run.
   anticipation) is first averaged over a chamber's cells, and the tests run on
   those per-chamber means: a two-sided one-sample t-test across the three
   C2C12 chambers of the last − first train difference, and, for the net trend
-  scores and anticipation, of each train's mean against 0. P-values are
-  uncorrected. PC-3 is a single chamber, so its train dynamics carry no
-  p-values. Version 1 of this bundle described per-cell learning scores
-  (habituation, sensitization, anticipation) tested against a cell-level
-  permutation null; that analysis has been removed.
+  scores and anticipation, of each train's mean against 0. Each figure
+  panel's p-values are Holm-adjusted across the tests it draws; a panel with
+  a single test is uncorrected. PC-3 is a single chamber, so its train
+  dynamics carry no p-values. Version 1 of this bundle described per-cell
+  learning scores (habituation, sensitization, anticipation) tested against a
+  cell-level permutation null; that analysis has been removed.
 - `CHECKSUMS.sha256` covers every file in the bundle:
   `sha256sum -c CHECKSUMS.sha256`.
