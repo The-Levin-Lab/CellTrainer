@@ -172,7 +172,7 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
             )
             drew_any = True
         # Responder × responder (RR) pairs: blue scatter + fit line + band,
-        # points larger than the gray ones so they stand out of the cloud
+        # points the same size as the gray ones
         rr_mask = pair_classes.get("RR")
         if rr_mask is not None and rr_mask.any():
             drew_any |= _fit_and_plot_subset(
@@ -181,7 +181,7 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
                 color=PAIR_CLASS_COLORS["RR"],
                 label_prefix=PAIR_CLASS_LABEL["RR"],
                 legend_label=_mantel_line_label(PAIR_CLASS_LABEL["RR"], p_rr),
-                scatter_size=12,
+                scatter_size=2,
                 outline=True,
                 line_zorder=4,  # over the all-cells line
             )
@@ -274,7 +274,7 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
                 edgecolors="none", zorder=1, rasterized=True,
             )
         # Responder × responder (RR) pairs: blue scatter + fit line + band,
-        # points larger than the NN ones so they stand out of the gray cloud
+        # points the same size as the gray ones
         rr_mask = merged_classes.get("RR")
         if rr_mask is not None and rr_mask.any():
             _fit_and_plot_subset(
@@ -283,7 +283,7 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
                 color=PAIR_CLASS_COLORS["RR"],
                 label_prefix=f"{PAIR_CLASS_LABEL['RR']} (pooled)",
                 legend_label=_mantel_line_label(PAIR_CLASS_LABEL["RR"], p_rr),
-                scatter_size=12,
+                scatter_size=2,
                 outline=True,
                 line_zorder=4,  # over the all-cells line
             )

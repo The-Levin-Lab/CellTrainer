@@ -126,7 +126,7 @@ def _pseudo_stim_mask(cfg, col_min, stim_cols, window, exclusion_pad, baseline_n
 
 def compute_responder_thresholds(
     experiments, state,
-    alpha=0.01,
+    alpha=0.05,
     exclusion_pad=10,
     n_pseudo=999,
     baseline_n_pre=5,
@@ -225,7 +225,7 @@ def compute_responder_thresholds(
 
 def compute_responder_masks(
     experiments, state, thresholds=None, *,
-    alpha=0.01, baseline_n_pre=5, stat="mean",
+    alpha=0.05, baseline_n_pre=5, stat="mean",
 ):
     """Per-(experiment, channel) boolean responder mask over cells.
 

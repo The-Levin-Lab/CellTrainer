@@ -29,7 +29,7 @@ from io_utils import lum_dict_to_df
 
 # Responder scoring parameters (the defaults compute_responder_* already use)
 RESPONDER_PARAMS = {
-    "alpha": 0.01,
+    "alpha": 0.05,
     "baseline_n_pre": 5,
     "stat": "mean",
     "rng_seed": 42,

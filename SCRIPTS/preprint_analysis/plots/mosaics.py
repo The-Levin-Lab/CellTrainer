@@ -125,7 +125,7 @@ MOSAICS = {
         "mean_outline": ["a", "b", "c"],
         "share_xlim": True,
         "share_ylim": ["a", "b", "c"],
-        "ylims": {"d": (-0.1, 0.5)},
+        "ylims": {"d": (-0.05, 0.2)},
         "cells": {
             "a": ("dff_norm", {"ch": "channel 1", "subset_suffix": ""}),
             "b": ("dff_norm", {"ch": "channel 2", "subset_suffix": ""}),
@@ -197,10 +197,10 @@ MOSAICS = {
         "replicate_colors": {k: PLOT_PARAMS["train_colors"][::-1] for k in "abcdefgh"},
         # One replicate legend (panel a); returns keeps its band key
         "hide_legend": ["b", "c", "d", "f", "g", "h"],
-        "legend_loc": {"a": "lower right"},
+        "legend_loc": {"a": "upper center"},
+        "legend_anchor": {"a": (0.5, 0.88)},
         "legend_ncol": {"a": 3},
-        # Room below the data for panel a's one-row legend
-        "ylims": {"a": (0.0, 1.0)},
+        "ylims": {"a": (0.0, 0.8)},
         "cells": {
             "a": ("train_dyn_pulse_wells", {"subset_suffix": "_responders"}),
             "b": ("train_dyn_pulse_wells_width", {"subset_suffix": "_responders"}),
@@ -226,7 +226,8 @@ MOSAICS = {
         "panel_label_x": {"b": -0.05, "d": -0.05},
         "legend_loc": {"a": "upper left", "b": "upper right", "d": "upper right"},
         # Headroom so b's legend clears the full-frame-rate peaks
-        "ylims": {"a": (-0.05, 0.6)},
+        # d: autoscaled bottom, fixed top
+        "ylims": {"a": (-0.05, 0.3), "d": (None, 0.5)},
         # C2C12 traces keep every frame (not cadence-thinned): display only,
         # the responders are still called on the thinned recording
         "cadence_note": (

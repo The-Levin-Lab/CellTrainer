@@ -20,16 +20,12 @@ with open(os.path.join(BUNDLE, "index.json")) as _f:
     INDEX = json.load(_f)
 CHAMBERS = [e["chamber"] for e in INDEX["chambers"]]
 
-# Responders per chamber as published
-PUBLISHED_RESPONDERS = {
-    "C2C12_A": 14, "C2C12_B": 38, "C2C12_C": 23, "PC3": 136,
-    "NRK_A": 28, "NRK_B": 57, "NRK_C": 33, "NRK_D": 41,
+# Responders per chamber at alpha = 0.05 (ANALYSIS_VERSION 9). C2C12 is
+# thinned to train 1's cadence; C2C12 and PC-3 use time-based windows
+RESPONDERS = {
+    "C2C12_A": 40, "C2C12_B": 123, "C2C12_C": 90, "PC3": 174,
+    "NRK_A": 55, "NRK_B": 60, "NRK_C": 56, "NRK_D": 42,
 }
-# C2C12 recordings are thinned to train 1's cadence since ANALYSIS_VERSION 4,
-# and measured with time-based windows (config time_windows)
-CADENCE_MATCHED_RESPONDERS = {"C2C12_A": 16, "C2C12_B": 36, "C2C12_C": 29}
-# PC-3 is also measured with time-based windows (config time_windows)
-TIME_WINDOW_RESPONDERS = {"PC3": 134}
 
 
 def _path(chamber, suffix):
@@ -149,9 +145,7 @@ def test_no_duplicate_cells(chamber):
 
 
 def test_responder_counts_from_bundle(tmp_path):
-    """All experiments in one call must give the published responder counts,
-    except C2C12's, whose recordings are thinned to train 1's cadence, and
-    those measured with time-based windows (C2C12, PC-3)."""
+    """All experiments in one call must give the expected responder counts."""
     cache = tmp_path / "cache"
     subprocess.run(
         [sys.executable, "SCRIPTS/preprint_analysis/load_supplement.py",
@@ -163,5 +157,4 @@ def test_responder_counts_from_bundle(tmp_path):
         with open(cache / e["experiment"] / "responders.pkl", "rb") as f:
             blob = pickle.load(f)
         got[e["chamber"]] = blob["meta"]["n_responders"][e["channel"]]
-    assert got == {**PUBLISHED_RESPONDERS, **CADENCE_MATCHED_RESPONDERS,
-                   **TIME_WINDOW_RESPONDERS}
+    assert got == RESPONDERS
