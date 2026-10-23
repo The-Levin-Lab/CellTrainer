@@ -90,9 +90,9 @@ PLOT_PARAMS = {
     "violin_edge": "#3782d3",
     "violin_face_all": "#cccccc",     # split violin, all-cells half
     "violin_edge_all": "#777777",
-    # Split violin (all cells | responders), in the train-dynamics palette
-    "split_all_violin": "#e6e6e6",
-    "split_all_dot": "#8c8c8c",
+    # Split violin (non-responders | responders), in the train-dynamics palette
+    "split_nonresp_violin": "#e6e6e6",
+    "split_nonresp_dot": "#8c8c8c",
     "split_resp_violin": "#c6dbef",
     "split_resp_dot": "#4292c6",
     "split_mean_color": "#08306b",

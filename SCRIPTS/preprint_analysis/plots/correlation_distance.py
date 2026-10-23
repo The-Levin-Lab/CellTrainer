@@ -9,14 +9,17 @@ Pairwise Pearson r vs. distance, as STANDALONE single-axis figures:
     ``corr_vs_dist_combined_pearson``
 
 
-The descriptive least-squares fit line (``scipy.linregress``) is recomputed HERE
-from the cached ``pw_dist`` / ``pw_corr`` vectors — it is deterministic. The
-Mantel p-values come from the cache (the analysis layer ran the permutation
-tests); this layer never recomputes a significance test. Each fit line carries
-its p and Holm-adjusted p (the panel's two tests, responders and all cells,
-adjusted together), under a legend title naming the test: the per-chamber
-Mantel test, or for the pooled panel the replicate-level t-test of the
-per-channel Mantel r against 0. Label / title / caveat text lives centrally in
+Each panel sets the responders' pairs (blue) against the non-responders'
+pairs (gray); pairs of one responder and one non-responder are not drawn.
+The descriptive least-squares fit lines (``scipy.linregress``) are recomputed
+HERE from the cached ``pw_dist`` / ``pw_corr`` vectors — they are
+deterministic. The Mantel p-values come from the cache (the analysis layer ran
+the permutation tests); this layer never recomputes a significance test. Each
+fit line carries its p and Holm-adjusted p (the panel's two tests, responders
+and non-responders, adjusted together), under a legend title naming the test:
+the per-chamber Mantel test, or for the pooled panel the replicate-level t-test
+of the per-channel Mantel r against 0. A subset with fewer than 4 cells has no
+test: its points are drawn without a fit line, and its legend entry says so. Label / title / caveat text lives centrally in
 ``figures_spec.py``; these functions pull it from the passed ``spec``.
 """
 import matplotlib.patheffects as pe
@@ -41,10 +44,21 @@ PAIR_CLASS_COLORS = {
     "RR": PLOT_PARAMS["rr_color"],   # blue — both responders
     "NN": "#7f7f7f",                 # gray — both non-responders
 }
-PAIR_CLASS_LABEL = {
-    "RR": "Responders-only",
-    "NN": "Non-responder pairs",
+# Fit lines: the gray cloud takes a black line
+PAIR_FIT_COLORS = {
+    "RR": PLOT_PARAMS["rr_color"],
+    "NN": PLOT_PARAMS["corr_fit_color"],
 }
+PAIR_CLASS_LABEL = {
+    "RR": "Responders",
+    "NN": "Non-responders",
+}
+# Scatter alpha of each cloud; a cloud of fewer than SPARSE_PAIRS pairs (the
+# NRK non-responders) is drawn darker and larger so it reads over the other
+PAIR_CLASS_ALPHA = {"RR": 0.30, "NN": 0.20}
+SPARSE_PAIRS = 500
+SPARSE_ALPHA = 0.6
+SPARSE_SIZE = 5
 
 
 # =============================================================================
@@ -58,17 +72,32 @@ def _fmt_p(p):
 
 
 def _p_line_label(base, stat, p_adj):
-    """``base`` plus the line's p and its Holm-adjusted p when available; the
-    legend title (``spec.legend["test"]``) names the test."""
+    """``base`` plus the line's p, and its Holm-adjusted p when the panel has
+    two tests; the legend title (``spec.legend["test"]``) names the test."""
     if stat is None or not np.isfinite(stat.get("p_value", np.nan)):
         return base
+    if p_adj is None or not np.isfinite(p_adj):
+        return f"{base} (p = {_fmt_p(stat['p_value'])})"
     return f"{base} (p = {_fmt_p(stat['p_value'])}, Holm p = {_fmt_p(p_adj)})"
 
 
-def _holm_pair(stat_rr, stat_all):
-    """Holm-adjusted p of a panel's two tests (responders, all cells), one
-    family; a missing test (None or NaN p) stays out of it and returns NaN."""
-    p = [np.nan if s is None else s.get("p_value", np.nan) for s in (stat_rr, stat_all)]
+def _untested_label(base, n_cells):
+    """Legend text for a subset without a test: no cells, or too few."""
+    if n_cells == 0:
+        return f"{base}: none"
+    if n_cells is None:
+        return f"{base}: too few cells to test"
+    return f"{base}: {n_cells} cell{'' if n_cells == 1 else 's'}, too few to test"
+
+
+def _holm_pair(stat_rr, stat_nn):
+    """Holm-adjusted p of a panel's two tests (responders, non-responders), one
+    family. With fewer than two tests (None or NaN p) nothing is adjusted and
+    both come back NaN."""
+    p = np.array([np.nan if s is None else s.get("p_value", np.nan)
+                  for s in (stat_rr, stat_nn)], dtype=float)
+    if np.isfinite(p).sum() < 2:
+        return np.nan, np.nan
     return tuple(float(a) for a in holm_correction(p))
 
 
@@ -162,57 +191,62 @@ def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
 
 
 def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
-                          p_all=None, p_rr=None, p_all_holm=None, p_rr_holm=None):
-    """Scatter pairwise (distance, correlation), optionally split by pair class.
+                          tests=None, n_cells=None):
+    """Scatter pairwise (distance, correlation): the responders' pairs (blue)
+    over the non-responders' pairs (gray), each with its fit line; pairs of one
+    responder and one non-responder are not drawn.
 
-    When ``pair_classes`` is None or all-empty, falls back to a single fit.
-    The scatter clouds carry no legend entries; the two fit lines are labeled
-    "Responders-only (p = …, Holm p = …)" / "All cells (p = …, Holm p = …)"
-    from this channel's cached per-cell Mantel results. Returns True if
-    anything was drawn (the caller adds the legend).
+    ``tests`` maps "RR" / "NN" to ``(stat, p_adj)``: the subset's test result
+    (a dict with ``p_value``, or None when it has no test) and its
+    Holm-adjusted p, which label the fit lines. A subset without a test (fewer
+    than 4 cells; ``n_cells`` maps "RR" / "NN" to the cell count) keeps its
+    points but gets no fit line, only a legend entry saying why. Without pair
+    classes (no responder threshold) one fit runs over every pair. Returns True
+    if anything was drawn (the caller adds the legend).
     """
-    drew_any = False
-    if pair_classes and any(np.asarray(m).any() for m in pair_classes.values()):
-        # Every pair (RR + NN + RN): gray scatter only, no fit line
-        # (same styling as the pooled panel)
-        valid = ~np.isnan(pw_dist) & ~np.isnan(pw_corr)
-        if valid.any():
-            ax.scatter(
-                pw_dist[valid], pw_corr[valid],
-                color=PAIR_CLASS_COLORS["NN"], alpha=0.20, s=2,  # = split-violin dots
-                edgecolors="none", zorder=1, rasterized=True,
-            )
-            drew_any = True
-        # Responder × responder (RR) pairs: blue scatter + fit line + band,
-        # points the same size as the gray ones
-        rr_mask = pair_classes.get("RR")
-        if rr_mask is not None and rr_mask.any():
-            drew_any |= _fit_and_plot_subset(
-                ax,
-                pw_dist[rr_mask], pw_corr[rr_mask],
-                color=PAIR_CLASS_COLORS["RR"],
-                label_prefix=PAIR_CLASS_LABEL["RR"],
-                legend_label=_p_line_label(PAIR_CLASS_LABEL["RR"], p_rr, p_rr_holm),
-                scatter_size=2,
-                outline=True,
-                line_zorder=4,  # over the all-cells line
-            )
-        # All cells pooled (RR + NN + RN): one fit line over every pair, drawn
-        # over the already-colored clouds without redrawing any scatter
-        drew_any |= _fit_and_plot_subset(
-            ax,
-            pw_dist, pw_corr,
-            color=PLOT_PARAMS["corr_fit_color"],
-            label_prefix="All cells",
-            legend_label=_p_line_label("All cells", p_all, p_all_holm),
-            draw_scatter=False,
-        )
-    else:
-        drew_any = _fit_and_plot_subset(
+    if not pair_classes or not any(np.asarray(m).any() for m in pair_classes.values()):
+        return _fit_and_plot_subset(
             ax,
             pw_dist, pw_corr,
             color=PLOT_PARAMS["corr_fit_color"],
             label_prefix="All pairs",
+        )
+    tests = tests or {}
+    n_cells = n_cells or {}
+    masks = {k: np.asarray(pair_classes[k], dtype=bool) for k in ("RR", "NN")}
+    valid = ~np.isnan(pw_dist) & ~np.isnan(pw_corr)
+    drew_any = False
+    # Clouds, the larger first so the smaller stays visible on top; points the
+    # size of the split-violin dots
+    for key in sorted(masks, key=lambda k: -int((masks[k] & valid).sum())):
+        m = masks[key] & valid
+        if m.any():
+            sparse = int(m.sum()) < SPARSE_PAIRS
+            ax.scatter(
+                pw_dist[m], pw_corr[m],
+                color=PAIR_CLASS_COLORS[key],
+                alpha=SPARSE_ALPHA if sparse else PAIR_CLASS_ALPHA[key],
+                s=SPARSE_SIZE if sparse else 2,
+                edgecolors="none", zorder=1, rasterized=True,
+            )
+            drew_any = True
+    # Fit lines over the clouds, the responders' on top with a white halo
+    for key in ("RR", "NN"):
+        stat, p_adj = tests.get(key, (None, None))
+        if stat is None:
+            ax.plot([], [], linestyle="none", marker="o", markersize=3,
+                    color=PAIR_CLASS_COLORS[key],
+                    label=_untested_label(PAIR_CLASS_LABEL[key], n_cells.get(key)))
+            continue
+        drew_any |= _fit_and_plot_subset(
+            ax,
+            pw_dist[masks[key]], pw_corr[masks[key]],
+            color=PAIR_FIT_COLORS[key],
+            label_prefix=PAIR_CLASS_LABEL[key],
+            legend_label=_p_line_label(PAIR_CLASS_LABEL[key], stat, p_adj),
+            draw_scatter=False,
+            outline=key == "RR",
+            line_zorder=4 if key == "RR" else 3,
         )
     return drew_any
 
@@ -224,32 +258,34 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
     """One per-chamber panel: pairwise Pearson r vs distance.
 
     ``payload`` carries this channel's cached ``pw_dist`` / ``pw_corr`` vectors,
-    ``pair_classes``, the per-cell Mantel results (``mantel_all`` /
-    ``mantel_rr``) and their Holm-adjusted p (``p_all_holm`` / ``p_rr_holm``),
-    which go in the legend under a title naming the test.
+    ``pair_classes``, the per-cell Mantel results of the responders and the
+    non-responders (``mantel_rr`` / ``mantel_nn``, None when that subset has
+    fewer than 4 cells) with their Holm-adjusted p (``p_rr_holm`` /
+    ``p_nn_holm``), which go in the legend under a title naming the test, and
+    the cell counts ``n_responders`` / ``n_nonresponders``.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
 
     pw_dist = np.asarray(payload["pw_dist"], dtype=float)
     pw_corr = np.asarray(payload["pw_corr"], dtype=float)
-    pair_classes = payload.get("pair_classes")
 
     # Cached per-cell Mantel results → the legend's p-values
-    m_all = payload.get("mantel_all")
-    m_rr = payload.get("mantel_rr")
-    p_all = ({"p_value": m_all.get("p_value")}
-             if (m_all and not m_all.get("insufficient")) else None)
-    p_rr = ({"p_value": m_rr.get("p_value")}
-            if (m_rr and not m_rr.get("insufficient")) else None)
+    stats = {}
+    for key in ("RR", "NN"):
+        m = payload.get(f"mantel_{key.lower()}")
+        stats[key] = ({"p_value": m.get("p_value")}
+                      if (m and not m.get("insufficient")) else None)
 
     drew_any = _scatter_corr_vs_dist(
         ax, pw_dist, pw_corr,
-        pair_classes=pair_classes,
-        p_all=p_all, p_rr=p_rr,
-        p_all_holm=payload.get("p_all_holm"), p_rr_holm=payload.get("p_rr_holm"),
+        pair_classes=payload.get("pair_classes"),
+        tests={"RR": (stats["RR"], payload.get("p_rr_holm")),
+               "NN": (stats["NN"], payload.get("p_nn_holm"))},
+        n_cells={"RR": payload.get("n_responders"),
+                 "NN": payload.get("n_nonresponders")},
     )
-    tested = any(s is not None and np.isfinite(s["p_value"]) for s in (p_rr, p_all))
+    tested = any(s is not None and np.isfinite(s["p_value"]) for s in stats.values())
 
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     _comma_thousands_xaxis(ax)
@@ -268,64 +304,27 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
 
     ``payload`` carries the per-channel ``pw_dist`` / ``pw_corr`` / ``pair_class``
     lists already concatenated here, plus the cached replicate-level results
-    (``p_all`` / ``p_rr``: t-test of the per-channel Mantel r against 0) and
-    their Holm-adjusted p (``p_all_holm`` / ``p_rr_holm``) for the legend,
-    whose title (``spec.legend["test"]``) names the test.
+    of the responders and the non-responders (``p_rr`` / ``p_nn``: t-test of
+    the per-channel Mantel r against 0) and their Holm-adjusted p
+    (``p_rr_holm`` / ``p_nn_holm``) for the legend, whose title
+    (``spec.legend["test"]``) names the test.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
 
-    dists = np.asarray(payload["pw_dist"], dtype=float)
-    corrs = np.asarray(payload["pw_corr"], dtype=float)
-    merged_classes = payload.get("pair_classes")  # dict of arrays or None
     p_rr = payload.get("p_rr")
-    p_all = payload.get("p_all")
+    p_nn = payload.get("p_nn")
     tested = any(s is not None and np.isfinite(s.get("p_value", np.nan))
-                 for s in (p_rr, p_all))
+                 for s in (p_rr, p_nn))
 
-    if merged_classes is not None and any(
-        np.asarray(m).any() for m in merged_classes.values()
-    ):
-        # Every pair (RR + NN + RN): gray scatter only, no fit line
-        valid = ~np.isnan(dists) & ~np.isnan(corrs)
-        if valid.any():
-            ax.scatter(
-                dists[valid], corrs[valid],
-                color=PAIR_CLASS_COLORS["NN"], alpha=0.20, s=2,  # = split-violin dots
-                edgecolors="none", zorder=1, rasterized=True,
-            )
-        # Responder × responder (RR) pairs: blue scatter + fit line + band,
-        # points the same size as the gray ones
-        rr_mask = merged_classes.get("RR")
-        if rr_mask is not None and rr_mask.any():
-            _fit_and_plot_subset(
-                ax,
-                dists[rr_mask], corrs[rr_mask],
-                color=PAIR_CLASS_COLORS["RR"],
-                label_prefix=f"{PAIR_CLASS_LABEL['RR']} (pooled)",
-                legend_label=_p_line_label(PAIR_CLASS_LABEL["RR"], p_rr,
-                                           payload.get("p_rr_holm")),
-                scatter_size=2,
-                outline=True,
-                line_zorder=4,  # over the all-cells line
-            )
-        # All cells pooled (RR + NN + RN): one fit line over every pair
-        _fit_and_plot_subset(
-            ax,
-            dists, corrs,
-            color=PLOT_PARAMS["corr_fit_color"],
-            label_prefix="All cells pooled",
-            draw_scatter=False,
-            legend_label=_p_line_label("All cells", p_all,
-                                       payload.get("p_all_holm")),
-        )
-    else:
-        _fit_and_plot_subset(
-            ax,
-            dists, corrs,
-            color=PLOT_PARAMS["corr_fit_color"],
-            label_prefix="Pooled",
-        )
+    _scatter_corr_vs_dist(
+        ax,
+        np.asarray(payload["pw_dist"], dtype=float),
+        np.asarray(payload["pw_corr"], dtype=float),
+        pair_classes=payload.get("pair_classes"),
+        tests={"RR": (p_rr, payload.get("p_rr_holm")),
+               "NN": (p_nn, payload.get("p_nn_holm"))},
+    )
 
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     _comma_thousands_xaxis(ax)
@@ -362,17 +361,20 @@ def iter_figures(blob, exp_name):
         # The panel's two Mantel tests, Holm-adjusted as one family
         tested = {k: (m if m and not m.get("insufficient") else None)
                   for k, m in mantel.items()}
-        p_rr_holm, p_all_holm = _holm_pair(tested.get("RR"), tested.get("all"))
+        p_rr_holm, p_nn_holm = _holm_pair(tested["RR"], tested["NN"])
+        n_resp = entry.get("n_responders")
         yield (
             "corr_vs_dist_channel_pearson",
             {
                 "pw_dist": entry["pw_dist"],
                 "pw_corr": entry["pw_corr"],
                 "pair_classes": entry.get("pair_classes"),
-                "mantel_all": mantel["all"],
                 "mantel_rr": mantel["RR"],
+                "mantel_nn": mantel["NN"],
                 "p_rr_holm": p_rr_holm,
-                "p_all_holm": p_all_holm,
+                "p_nn_holm": p_nn_holm,
+                "n_responders": n_resp,
+                "n_nonresponders": None if n_resp is None else entry["n_cells"] - n_resp,
             },
             {
                 "exp_name": exp_name,
@@ -381,7 +383,7 @@ def iter_figures(blob, exp_name):
                 "chamber": entry["chamber"],
                 "window_label": window_label,
                 "caveat": meta["caveat_per_channel"],
-                "n_perm": (mantel.get("all") or {}).get("n_perm"),
+                "n_perm": next((m["n_perm"] for m in tested.values() if m), None),
             },
         )
 
@@ -405,7 +407,7 @@ def iter_figures(blob, exp_name):
     )
     cm = data["combined"]
     # The panel's two replicate-level tests, Holm-adjusted as one family
-    p_rr_holm, p_all_holm = _holm_pair(cm["p_rr"], cm["p_all"])
+    p_rr_holm, p_nn_holm = _holm_pair(cm["p_rr"], cm["p_nn"])
     yield (
         "corr_vs_dist_combined_pearson",
         {
@@ -413,9 +415,9 @@ def iter_figures(blob, exp_name):
             "pw_corr": np.concatenate(all_corr),
             "pair_classes": merged_classes,
             "p_rr": cm["p_rr"],
-            "p_all": cm["p_all"],
+            "p_nn": cm["p_nn"],
             "p_rr_holm": p_rr_holm,
-            "p_all_holm": p_all_holm,
+            "p_nn_holm": p_nn_holm,
         },
         {
             "exp_name": exp_name,

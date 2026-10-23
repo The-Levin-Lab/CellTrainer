@@ -152,9 +152,9 @@ _add("response_violin", FigureSpec(
 _add("response_violin_split", FigureSpec(
     id="pooled_response_violin_{metric}_dff_split", analysis="response_violins",
     scope="experiment", render=_violins.render_split_violin,
-    title="{exp_name} — pooled per-stimulus {metric}, all cells vs responders ({title_core})",
+    title="{exp_name} — pooled per-stimulus {metric}, non-responders vs responders ({title_core})",
     xlabel="Stimulus onset (min)", ylabel="{y_label}",
-    legend={"all": "All cells", "responders": "Responders-only",
+    legend={"nonresponders": "Non-responders", "responders": "Responders",
             "median": "Median (responders)", "mean": "Mean (responders)"},
     figsize=(6.5, 4.5),
 ))

@@ -2,7 +2,10 @@
 the supplementary statistics table: each statistical test drawn in Figs 6a, 7
 and 10, plus the descriptive values beside them (cell and pair counts, fit
 slopes and r, PCA variance, values left off the Fig 6c log axis, chamber means
-per train, shares of cells returning to baseline).
+per train, shares of cells returning to baseline). Figs 6a and 10 test the
+responders' and the non-responders' pairs separately; a subset with fewer
+than 4 cells in a chamber has no Mantel test (and no fit line), so its panel
+has a family of one.
 
     python SCRIPTS/preprint_analysis/make_stats_table.py
 
@@ -46,6 +49,10 @@ DESCRIPTIVE = "Descriptive (no test)"
 
 C2C12 = "c2c12_dmso_09APR26"
 PC3 = "pc3_dmso_23MAR26"
+NRK = "nrk_acid_13APR26"
+
+# Pair subsets of the correlation-vs-distance panels -> row label
+PAIR_SUBSETS = (("Responders", "RR"), ("Non-responders", "NN"))
 
 # Fig 7 measure (cache key) -> row label
 MEASURE_LABELS = {
@@ -59,11 +66,14 @@ MEASURE_LABELS = {
 
 # Figure panels quoting each experiment's cell counts
 COUNT_FIGS = {
-    C2C12: {"All cells": "Figs. 5b, 6b, 6c, 8b",
-            "Responders": "Figs. 5c, 6b, 6c, 7, 8b, 8d",
-            "Non-responders": "Fig. 6b"},
+    C2C12: {"All cells": "Figs. 5b, 6b, 8b",
+            "Responders": "Figs. 5c, 6a, 6b, 6c, 7, 8b, 8d",
+            "Non-responders": "Figs. 6a, 6b, 6c"},
     PC3: {"All cells": "Fig. 8c",
           "Responders": "Figs. 8c, 8e"},
+    NRK: {"All cells": "Figs. 10a, 10c, 10e, 10g",
+          "Responders": "Figs. 10b, 10d, 10f, 10h",
+          "Non-responders": "Figs. 10b, 10d, 10f, 10h"},
 }
 
 
@@ -80,6 +90,19 @@ def _chamber_name(entry, index):
     """Chamber name as the figures print it: NRK chambers carry their own
     letter; well experiments are lettered in channel order."""
     return entry["chamber"] if entry["is_chamber"] else chr(ord("A") + index)
+
+
+def _channel_chambers(channels):
+    """Chamber names of an experiment's channels, in channel order: NRK
+    channels end in their chamber letter ("channel 1 A"), wells are lettered."""
+    if all(ch.split()[-1].isalpha() for ch in channels):
+        return [ch.split()[-1] for ch in channels]
+    return _letters(len(channels))
+
+
+def _tested(result):
+    """A cached Mantel result that ran (None when the subset had too few cells)."""
+    return result if result and not result.get("insufficient") else None
 
 
 def _t_row(values, chance=0.0):
@@ -140,11 +163,12 @@ def _mosaic_cell(mosaic, spec_key):
 
 
 def count_rows():
-    """Cells analyzed and responders per chamber (Figs 5, 6b/c, 7, 8)."""
+    """Cells analyzed, responders and non-responders per chamber (Figs 5–8, 10)."""
     rows = []
     for exp, figs in COUNT_FIGS.items():
-        masks = [np.asarray(m, dtype=bool)
-                 for m in load_analysis_cache(exp, "responders")["data"]["masks"].values()]
+        by_channel = load_analysis_cache(exp, "responders")["data"]["masks"]
+        masks = [np.asarray(m, dtype=bool) for m in by_channel.values()]
+        chambers = _channel_chambers(list(by_channel))
         counts = {"All cells": [m.size for m in masks],
                   "Responders": [int(m.sum()) for m in masks],
                   "Non-responders": [int((~m).sum()) for m in masks]}
@@ -154,7 +178,7 @@ def count_rows():
                 "Figure": fig, "Experiment": exp, "Cells": cells,
                 "Measure": "Cells (count)", "Comparison": "Total over chambers",
                 "Test": DESCRIPTIVE, "Replicate unit": "chamber", "n": len(v),
-                "Replicates": "; ".join(_letters(len(v))),
+                "Replicates": "; ".join(chambers),
                 "Replicate values": "; ".join(str(x) for x in v),
                 "Estimate": sum(v),
             })
@@ -178,9 +202,8 @@ def _corr_rows(mosaic, spec_key):
         for i, entry in enumerate(per_channel):
             if match.get("ch", entry["ch"]) != entry["ch"]:
                 continue
-            tests = [("Responders", entry["mantel"].get("RR")),
-                     ("All cells", entry["mantel"].get("all"))]
-            tests = [(c, t) for c, t in tests if t and not t.get("insufficient")]
+            tests = [(c, _tested(entry["mantel"].get(key))) for c, key in PAIR_SUBSETS]
+            tests = [(c, t) for c, t in tests if t]
             adj = holm_correction([t["p_value"] for _, t in tests])
             for (cells, t), a in zip(tests, adj):
                 rows.append({
@@ -196,19 +219,20 @@ def _corr_rows(mosaic, spec_key):
 
 
 def fig6a_rows():
-    """Fig 6a: per-chamber Mantel r tested across chambers (the panel's two
-    tests, Holm-adjusted together), the per-chamber Mantel tests they combine
-    (outside the family), then the descriptive fits over the pooled pairs."""
+    """Fig 6a: per-chamber Mantel r of the responders' and the non-responders'
+    pairs, each tested across chambers (the panel's two tests, Holm-adjusted
+    together), the per-chamber Mantel tests they combine (outside the family),
+    then the descriptive fits over the pooled pairs."""
     mosaic = "c2c12_corr_pca_responses"
     mkey, payload, _ = _mosaic_cell(mosaic, "corr_vs_dist_combined_pearson")
     fig = _fig_label(mosaic, mkey)
     data = load_analysis_cache(C2C12, "correlation_distance")["data"]
     rows, ps = [], []
-    for cells, key in (("Responders", "RR"), ("All cells", "all")):
-        r = [e["mantel"][key]["r_obs"] for e in data["per_channel"]
-             if not e["mantel"][key].get("insufficient")]
+    for cells, key in PAIR_SUBSETS:
+        r = [_tested(e["mantel"][key])["r_obs"] for e in data["per_channel"]
+             if _tested(e["mantel"][key])]
         row, p = _t_row(r)
-        cached = data["combined"]["p_rr" if key == "RR" else "p_all"]["p_value"]
+        cached = data["combined"][f"p_{key.lower()}"]["p_value"]
         assert np.isclose(p, cached), (cells, p, cached)
         row.update({"Figure": fig, "Experiment": C2C12,
                     "Cells": cells, "Measure": "Per-chamber Mantel r",
@@ -217,7 +241,7 @@ def fig6a_rows():
         ps.append(p)
     adj = holm_correction(ps)
     # The legend's Holm p is the same adjustment
-    assert np.allclose(adj, [payload["p_rr_holm"], payload["p_all_holm"]]), adj
+    assert np.allclose(adj, [payload["p_rr_holm"], payload["p_nn_holm"]]), adj
     for row, a in zip(rows, adj):
         row.update({"Holm family size": len(ps), "p (Holm-adjusted)": _g(a)})
     per_chamber = _corr_rows(mosaic, "corr_vs_dist_combined_pearson")
@@ -225,13 +249,13 @@ def fig6a_rows():
         row.update({"Figure": fig + " (per chamber, input to the test above)",
                     "Holm family size": "", "p (Holm-adjusted)": ""})
     d, c = payload["pw_dist"], payload["pw_corr"]
-    rr = np.asarray(payload["pair_classes"]["RR"], dtype=bool)
     letters = _letters(len(data["per_channel"]))
     pooled = f"Pairs pooled over chambers {letters[0]}–{letters[-1]}"
-    fits =(_fit_rows({"Figure": fig, "Experiment": C2C12, "Cells": "Responders"},
-                      d[rr], c[rr], pooled)
-            + _fit_rows({"Figure": fig, "Experiment": C2C12, "Cells": "All cells"},
-                        d, c, pooled))
+    fits = []
+    for cells, key in PAIR_SUBSETS:
+        m = np.asarray(payload["pair_classes"][key], dtype=bool)
+        fits += _fit_rows({"Figure": fig, "Experiment": C2C12, "Cells": cells},
+                          d[m], c[m], pooled)
     return rows + per_chamber + fits
 
 
@@ -246,8 +270,8 @@ def fig6bc_rows():
              "Estimate": _g(fill[f"evr{i}_pct"])} for i in range(2)]
     mkey, payload, _ = _mosaic_cell(mosaic, "response_violin_split")
     fig = _fig_label(mosaic, mkey)
-    for cells, key in (("All cells", "violin_data"),
-                       ("Responders", "violin_data_responders")):
+    for cells, key in (("Responders", "violin_data_responders"),
+                       ("Non-responders", "violin_data_nonresponders")):
         v = np.concatenate(payload[key])
         base = {"Figure": fig, "Experiment": C2C12, "Cells": cells,
                 "Comparison": f"Of the n cell × stimulus peak heights ({len(payload[key])} stimuli)",
@@ -321,8 +345,9 @@ def fig7_rows():
 
 
 def fig10_rows():
-    """Fig 10: each NRK chamber's two Mantel tests, Holm-adjusted together,
-    then its descriptive fits."""
+    """Fig 10: each NRK chamber's Mantel tests of the responders' and the
+    non-responders' pairs, Holm-adjusted together, then the descriptive fits
+    of the subsets the panel draws a line for (the tested ones)."""
     mosaic = "nrk_chambers_dff_corr"
     rows = _corr_rows(mosaic, "corr_vs_dist_channel_pearson")
     m = MOSAICS[mosaic]
@@ -332,19 +357,21 @@ def fig10_rows():
             continue
         _, payload, fill = _find_instance(exp, spec_key, match)
         fig = _fig_label(mosaic, mkey)
-        # The legend's Holm p is the table's
+        # The legend's Holm p is the table's (a family of one has none drawn)
         holm = {r["Cells"]: float(r["p (Holm-adjusted)"]) for r in rows
                 if r["Figure"] == fig}
-        assert np.allclose([holm["Responders"], holm["All cells"]],
-                           [payload["p_rr_holm"], payload["p_all_holm"]],
-                           rtol=1e-3), (fig, holm)
+        for cells, key in PAIR_SUBSETS:
+            drawn = payload[f"p_{key.lower()}_holm"]
+            if np.isfinite(drawn):
+                assert np.isclose(holm[cells], drawn, rtol=1e-3), (fig, holm)
         d, c = payload["pw_dist"], payload["pw_corr"]
-        rr = np.asarray(payload["pair_classes"]["RR"], dtype=bool)
         chamber = f"Chamber {fill['chamber']}"
-        rows += (_fit_rows({"Figure": fig, "Experiment": exp, "Cells": "Responders"},
-                           d[rr], c[rr], chamber)
-                 + _fit_rows({"Figure": fig, "Experiment": exp, "Cells": "All cells"},
-                             d, c, chamber))
+        for cells, key in PAIR_SUBSETS:
+            if not _tested(payload[f"mantel_{key.lower()}"]):
+                continue
+            m = np.asarray(payload["pair_classes"][key], dtype=bool)
+            rows += _fit_rows({"Figure": fig, "Experiment": exp, "Cells": cells},
+                              d[m], c[m], chamber)
     # Each panel's fits after its Mantel tests, panels in order (stable sort)
     return sorted(rows, key=lambda r: r["Figure"])
 

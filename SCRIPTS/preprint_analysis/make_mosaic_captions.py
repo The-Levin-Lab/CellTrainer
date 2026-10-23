@@ -18,6 +18,7 @@ from common.stats import holm_correction
 from common.stim_helpers import train_spacing_min   
 from plots._base import sig_stars, title_of, xlabel_of, ylabel_of   
 from plots.mosaics import MOSAICS, _find_instance, mosaic_filename, panel_letter   
+from plots.correlation_distance import SPARSE_PAIRS
 from plots.response_violins import _SPLIT_LOG_YMIN
 from style import journal_text
 from plots.train_dynamics import returns_shares   
@@ -172,83 +173,98 @@ def _ttest_mantel_line(stat, p_adj):
             f"per-chamber r = {stat['mean_r']:.3f}).").replace("= -", "= −")
 
 
+# Pair subsets of the correlation-vs-distance panels: key, caption label,
+# legend color, payload key of the cell count
+_CORR_SUBSETS = (("RR", "Responders", "blue line", "n_responders"),
+                 ("NN", "Non-responders", "black line", "n_nonresponders"))
+
+
+def _corr_pairs_facts(d, c, pc):
+    """Caption lines on which pairs the scatter shows (and which it leaves out)."""
+    n = {k: _n_valid(pc[k], d, c) for k in ("RR", "NN", "RN")}
+    sparse = [f"{label} points are drawn larger and darker (fewer than "
+              f"{SPARSE_PAIRS} pairs)." for k, label in (("RR", "Blue"), ("NN", "Gray"))
+              if 0 < n[k] < SPARSE_PAIRS]
+    return [
+        f"Blue points = responder pairs ({n['RR']:,}); gray points = "
+        f"non-responder pairs ({n['NN']:,}); the smaller cloud is drawn on "
+        f"top. Mixed pairs (one responder, one non-responder; {n['RN']:,}) "
+        "are not drawn.",
+        *sparse,
+        "Shaded band around each fit line = ±1 standard error of the fitted "
+        "line (legend: ±1 s.e. of fit).",
+    ]
+
+
+def _untested_fact(label, n_cells):
+    """Caption line for a subset with no Mantel test in its panel."""
+    if n_cells == 0:
+        return f"{label}: none in this chamber, so no line or test."
+    return (f"{label}: {n_cells} cell(s), too few for a Mantel test (needs ≥ 4); "
+            "points drawn, no fit line.")
+
+
 def _facts_corr_channel(payload, fill, spec):
-    """NRK per-chamber Pearson r vs distance (clean / caption legend)."""
+    """NRK per-chamber Pearson r vs distance, responders vs non-responders."""
     d, c = payload["pw_dist"], payload["pw_corr"]
     pc = payload.get("pair_classes") or {}
     facts = [
         f"Pairwise Pearson r vs. distance, chamber {fill['chamber']} "
-        f"({fill['ch']}); {fill['n_cells']} cells, "
-        f"{_n_valid(np.ones(len(d), bool), d, c):,} cell pairs.",
+        f"({fill['ch']}); {fill['n_cells']} cells "
+        f"({payload['n_responders']} responders, "
+        f"{payload['n_nonresponders']} non-responders).",
         "Each point = one cell pair; correlation over "
         f"{fill['window_label']}.",
     ]
-    # Responders-only (RR) fit + per-cell Mantel p
-    if pc.get("RR") is not None and np.asarray(pc["RR"]).any():
-        n, s, r = _fit_stats(d[pc["RR"]], c[pc["RR"]])
-        facts.append(_corr_fit_line("Responders-only (blue)", n, s, r))
-        m_rr = payload.get("mantel_rr")
-        if m_rr and not m_rr.get("insufficient"):
-            facts.append(
-                f"    → Mantel p = {_fmt_p_mantel(m_rr['p_value'])} "
-                f"({m_rr['n_perm']:,} permutations, {m_rr['n_cells']} responder cells)."
-            )
-    # All-cells fit + per-cell Mantel p
-    n, s, r = _fit_stats(d, c)
-    facts.append(_corr_fit_line("All cells (black line)", n, s, r))
-    m_all = payload.get("mantel_all")
-    if m_all and not m_all.get("insufficient"):
+    if not pc:
+        return "Pearson r vs distance (per chamber)", facts
+    tests = []
+    for key, label, line, n_key in _CORR_SUBSETS:
+        m = payload.get(f"mantel_{key.lower()}")
+        if not m or m.get("insufficient"):
+            facts.append(_untested_fact(label, payload[n_key]))
+            continue
+        n, s, r = _fit_stats(d[pc[key]], c[pc[key]])
+        facts.append(_corr_fit_line(f"{label} ({line})", n, s, r))
         facts.append(
-            f"    → Mantel p = {_fmt_p_mantel(m_all['p_value'])} "
-            f"({m_all['n_perm']:,} permutations, {m_all['n_cells']} cells)."
+            f"    → Mantel p = {_fmt_p_mantel(m['p_value'])} "
+            f"({m['n_perm']:,} permutations, {m['n_cells']} cells)."
         )
-    holm = _holm_mantel_line([("responders", payload.get("mantel_rr")),
-                              ("all cells", m_all)])
+        tests.append((label.lower(), m))
+    holm = _holm_mantel_line(tests)
     facts += holm
     if holm:
         facts.append("Legend p = Mantel p (titled with the permutation count); "
                      "Holm p = that p Holm-adjusted across the panel's 2 tests.")
-    # All-pairs cloud
-    if pc:
-        facts.append(
-            f"Gray points = all cell pairs ({_n_valid(np.ones(len(d), bool), d, c):,}), "
-            "no fit line of their own; responder pairs are drawn over them "
-            "in blue.")
-    facts.append("Shaded band around each fit line = ±1 standard error of the fitted "
-                 "line (legend: ±1 s.e. of fit).")
+    else:
+        facts.append("Legend p = Mantel p (titled with the permutation count); "
+                     "one test in this panel, so no Holm adjustment.")
+    facts += _corr_pairs_facts(d, c, pc)
     return "Pearson r vs distance (per chamber)", facts
 
 
 def _facts_corr_combined(payload, fill, spec):
-    """c2c12 pooled Pearson r vs distance, all channels combined."""
+    """c2c12 pooled Pearson r vs distance, responders vs non-responders."""
     d, c = payload["pw_dist"], payload["pw_corr"]
     pc = payload.get("pair_classes") or {}
     facts = [
         "Pairwise Pearson r vs. distance, pooled across all channels; "
         f"each point = one cell pair, correlation over {fill['window_label']}.",
     ]
-    if pc.get("RR") is not None and np.asarray(pc["RR"]).any():
-        n, s, r = _fit_stats(d[pc["RR"]], c[pc["RR"]])
-        facts.append(_corr_fit_line("Responders-only (blue)", n, s, r))
-        p_rr = payload.get("p_rr")
-        if p_rr is not None:
-            facts.append(_ttest_mantel_line(p_rr, payload.get("p_rr_holm")))
-    n, s, r = _fit_stats(d, c)
-    facts.append(_corr_fit_line("All cells (black line)", n, s, r))
-    p_all = payload.get("p_all")
-    if p_all is not None:
-        facts.append(_ttest_mantel_line(p_all, payload.get("p_all_holm")))
+    if not pc:
+        return "Pearson r vs distance (pooled)", facts
+    for key, label, line, _ in _CORR_SUBSETS:
+        n, s, r = _fit_stats(d[pc[key]], c[pc[key]])
+        facts.append(_corr_fit_line(f"{label} ({line})", n, s, r))
+        stat = payload.get(f"p_{key.lower()}")
+        if stat is not None:
+            facts.append(_ttest_mantel_line(stat, payload.get(f"p_{key.lower()}_holm")))
     facts.append(
         "Legend p = two-sided one-sample t-test of the per-chamber Mantel r "
         "against 0; Holm p = that p Holm-adjusted across the panel's 2 tests "
-        "(responders, all cells). Per-chamber Mantel p are in the statistics "
-        "table.")
-    n_pairs = _n_valid(np.ones(len(d), dtype=bool), d, c)
-    facts.append(
-        f"Gray points = all cell pairs ({n_pairs:,}), no fit line of their own; "
-        "responder pairs are drawn over them in blue.")
-    facts.append("Shaded band around each fit line = ±1 standard error of the fitted "
-                 "line (legend: ±1 s.e. of fit).")
+        "(responders, non-responders). Per-chamber Mantel p are in the "
+        "statistics table.")
+    facts += _corr_pairs_facts(d, c, pc)
     return "Pearson r vs distance (pooled)", facts
 
 
@@ -262,7 +278,8 @@ def _facts_violin(payload, fill, spec):
     responders_only = fill.get("subset_suffix") == "_responders"
     pooled = (f"{fill['n_total_responders']} responders (of "
               f"{fill['n_total_cells']} cells)" if responders_only
-              else f"{fill['n_total_cells']} cells")
+              else f"{fill['n_total_cells'] - fill['n_total_responders']} "
+                   f"non-responders (of {fill['n_total_cells']} cells)")
     facts = [
         f"Per-stimulus distribution of {fill['metric']} "
         f"({fill['y_label'].strip()}); {pooled} pooled "
@@ -276,10 +293,8 @@ def _facts_violin(payload, fill, spec):
         facts.append("Gray points = individual responder cells; "
                      "non-responders are excluded.")
     else:
-        facts.append(
-            "Gray points = individual cells (responders are NOT highlighted in "
-            f"this panel; {fill['n_total_responders']} of "
-            f"{fill['n_total_cells']} cells are responders).")
+        facts.append("Gray points = individual non-responder cells; "
+                     "responders are excluded.")
     facts.append(
         "Half-violin = kernel density; notched box = median + IQR; "
         "horizontal marker = mean.")
@@ -288,40 +303,42 @@ def _facts_violin(payload, fill, spec):
 
 def _facts_violin_split(payload, fill, spec):
     onsets = ", ".join(str(x) for x in payload["x_labels"])
-    n_all = sorted({len(v) for v in payload["violin_data"]})
+    n_nonresp = sorted({len(v) for v in payload["violin_data_nonresponders"]})
     n_resp = sorted({len(v) for v in payload["violin_data_responders"]})
     facts = [
         f"Per-stimulus distribution of {fill['metric']} "
         f"({fill['y_label'].strip()}), pooled across {fill['n_channels']} "
         "channels.",
         f"Metric: {fill['title_core']}.",
-        f"{len(payload['violin_data'])} stimuli, onsets (min): {onsets}"
+        f"{len(payload['violin_data_responders'])} stimuli, onsets (min): {onsets}"
         + (f"; grouped into trains of {payload['n_per_train']}, rests shaded."
            if payload.get("n_per_train") else "."),
-        f"Left half-violin (gray) = all cells ({', '.join(map(str, n_all))} "
-        "per stimulus); right half-violin (blue) = responders only "
-        f"({', '.join(map(str, n_resp))} per stimulus, "
-        f"{fill['n_total_responders']} of {fill['n_total_cells']} cells).",
+        "Left half-violin (gray) = non-responders "
+        f"({', '.join(map(str, n_nonresp))} per stimulus); right half-violin "
+        f"(blue) = responders ({', '.join(map(str, n_resp))} per stimulus; "
+        f"{fill['n_total_responders']} of {fill['n_total_cells']} cells "
+        "responded).",
         "Each half-violin = kernel density, scaled to the same maximum "
         "width; the halves show shape, not cell count.",
-        "Dots = single cells, jittered within their half (gray: all cells; "
-        "blue: responders).",
+        "Dots = single cells, jittered within their half (gray: "
+        "non-responders; blue: responders).",
         "On the responders' half: black tick = median; navy diamond = mean, "
         "joined within each train.",
     ]
     if payload.get("log_y"):
-        all_v = np.concatenate(payload["violin_data"])
         resp_v = np.concatenate(payload["violin_data_responders"])
-        n_hidden = int(((all_v > 0) & (all_v < _SPLIT_LOG_YMIN)).sum())
+        nonresp_v = np.concatenate(payload["violin_data_nonresponders"])
+        both = np.concatenate([resp_v, nonresp_v])
+        n_hidden = int(((both > 0) & (both < _SPLIT_LOG_YMIN)).sum())
         facts.append(
             "Log y-axis; violin densities estimated on log10(height). "
-            f"Heights ≤ 0 cannot be shown: {int((all_v <= 0).sum())} of "
-            f"{all_v.size:,} cell×stimulus values ({int((resp_v <= 0).sum())} "
-            f"of {resp_v.size:,} responder values) are left out of the violins, "
-            "points, median and mean."
+            f"Heights ≤ 0 cannot be shown: {int((resp_v <= 0).sum())} of "
+            f"{resp_v.size:,} responder and {int((nonresp_v <= 0).sum())} of "
+            f"{nonresp_v.size:,} non-responder cell×stimulus values are left "
+            "out of the violins, points, median and mean."
             + (f" Axis starts at {_SPLIT_LOG_YMIN:g}, hiding {n_hidden} further positive "
                "value(s)." if n_hidden else ""))
-    return "Per-stimulus response violins, all cells vs responders", facts
+    return "Per-stimulus response violins, non-responders vs responders", facts
 
 
 def _bracket_lead(p):
@@ -591,7 +608,7 @@ OVERVIEWS = {
         "panel a (schematic) is not generated here."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
-        "row; the single-cell response violins (all cells vs responders) "
+        "row; the single-cell response violins (non-responders vs responders) "
         "across the full bottom row."),
     "dmso_responder_overview": (
         "Cross-experiment DMSO responder overview: one cell line per row — "
@@ -609,7 +626,8 @@ OVERVIEWS = {
     "nrk_chambers_dff_corr": (
         "NRK per-chamber ΔF/F₀ + correlation-vs-distance, one chamber per "
         "row: the chamber's ΔF/F₀ trace stack (left) beside its pairwise "
-        "Pearson-r vs distance scatter (right). Rows: channel 1 chambers A, C "
+        "Pearson-r vs distance scatter of responder vs non-responder pairs "
+        "(right). Rows: channel 1 chambers A, C "
         "then channel 2 chambers B, D. No shared y-scale."),
     "c2c12_train_dynamics": (
         "C2C12 train dynamics, responders only, chambers as replicates. Height "

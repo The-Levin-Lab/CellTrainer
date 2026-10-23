@@ -130,13 +130,17 @@ the frame-count window.
 dF/F₀ time series (for C2C12, the thinned recording) in every experiment,
 preprint v2 Figure 6A included. An experiment that sets `corr_train_windows`
 instead correlates within each train separately and averages the per-train r,
-leaving out the rest periods; none sets it now.
+leaving out the rest periods; none sets it now. The figures set the
+responders' pairs against the non-responders' pairs (pairs of one responder
+and one non-responder are not drawn): each subset gets its own fit line and
+its own Mantel test per chamber, and a subset with fewer than 4 cells in a
+chamber (NRK chambers C and D) is left untested.
 
 `analyze_response_violins.py` pools the per-pulse response heights of every
-DMSO experiment twice, all cells (`pooled_response_violin_height_dff`) and
-responders only (`pooled_response_violin_height_dff_responders`);
+DMSO experiment twice, responders (`pooled_response_violin_height_dff_responders`)
+and non-responders (`pooled_response_violin_height_dff_nonresponders`);
 `pooled_response_violin_height_dff_split` sets the two against each other
-(all cells gray on the left, responders blue on the right, each with its
+(non-responders gray on the left, responders blue on the right, each with its
 cells as dots, the responders' median + mean on their half, stimuli grouped
 into trains as in the train-dynamics figures).
 Preprint v2 Figure 6C is the split violin, spanning the figure's full bottom
@@ -160,9 +164,10 @@ them (`Test` = "Descriptive (no test)": cell and pair counts, fit slopes and r,
 PCA variance, values left off the Fig 6c log axis, chamber means per train,
 shares of cells returning to baseline). Chambers are named as in the figures
 (C2C12 A–C). The correlation-vs-distance legends give each line's p and its
-Holm-adjusted p (the panel's two tests), titled with the test: the Mantel test
-per chamber (Fig 10), or the replicate-level t-test of the per-chamber Mantel
-r (Fig 6a). The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
+Holm-adjusted p (the panel's two tests, responders and non-responders),
+titled with the test: the Mantel test per chamber (Fig 10), or the
+replicate-level t-test of the per-chamber Mantel r (Fig 6a). A panel with
+only one test (NRK chambers C and D) gives the raw p alone. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
 defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
 `run_aggregate_plots.sh`.
 
@@ -182,7 +187,9 @@ defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
   all-cells average peak) does the same for earlier caches. Version 6
   (responders-only response violin) does the same for version-5 caches.
   Version 8 (pooled traces and PCA match chambers by time; UMAP embedding
-  back in `clustering.pkl`) does the same for version-7 caches.
+  back in `clustering.pkl`) does the same for version-7 caches. Version 10
+  (non-responders in place of all cells: the correlation-vs-distance Mantel
+  tests and the response violins) does the same for version-9 caches.
 - Random draws (the responder pseudo-stimulus null, permutation nulls) are
   seeded per experiment, so an analysis gives the same numbers whether
   experiments run in one process (`load_supplement.py`) or one per process

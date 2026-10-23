@@ -14,9 +14,13 @@ triangle VECTORS (not the NxN matrices):
                              train-averaged)
   * ``pair_classes``       — {"RR","NN","RN"} 1-D bool masks aligned to the same
                              triu order (None when no responder threshold)
-  * ``mantel``             — {"all": result, "RR": result|None} Mantel
-                             permutation tests (n_perm=999, rng_seed=42), the
-                             pseudoreplication-safe significance test
+  * ``n_responders``       — responders among the channel's ``n_cells``
+  * ``mantel``             — {"RR": result|None, "NN": result|None} Mantel
+                             permutation tests (n_perm=999, rng_seed=42) over
+                             the responders' and the non-responders' pairs,
+                             the pseudoreplication-safe significance test;
+                             None when the channel has fewer than 4 cells of
+                             that kind (or no responder threshold)
 
 Plus the pooled-across-channels replicate-level Mantel p-values per subset,
 and the precomputed ``inferential_caveat`` strings. The descriptive least-squares fit
@@ -96,7 +100,7 @@ def _classify_pair_classes(responder_mask):
 
 
 def _combined_mantel_pvalue(per_channel_pairs, key):
-    """Replicate-level Mantel result for one subset (``key`` = "all" or "RR").
+    """Replicate-level Mantel result for one subset (``key`` = "RR" or "NN").
 
     Combines each channel's cell-level Mantel r for ``key`` via a one-sample
     t-test of the per-channel r against 0 — the biological-replicate test that
@@ -210,20 +214,22 @@ def _channel_correlations_and_mantel(ctx):
         axis=0,
     )
 
-    # Permuting cell labels makes the *cell* (not the pair) the unit of
+    # One test over the responders' pairs, one over the non-responders';
+    # permuting cell labels makes the *cell* (not the pair) the unit of
     # exchangeability
     dist_sq = ctx["dist_sq"]
     row_mask = ctx["row_mask"]
-    m_all = mantel_test(dist_sq, cmat, n_perm=999)
-    m_rr = None
-    if row_mask is not None and int(row_mask.sum()) >= 4:
-        rr_idx = np.where(row_mask)[0]
-        m_rr = mantel_test(
-            dist_sq[np.ix_(rr_idx, rr_idx)],
-            cmat[np.ix_(rr_idx, rr_idx)], n_perm=999,
-        )
+    mantel = {"RR": None, "NN": None}
+    if row_mask is not None:
+        for key, cells in (("RR", row_mask), ("NN", ~row_mask)):
+            if int(cells.sum()) < 4:
+                continue
+            idx = np.where(cells)[0]
+            mantel[key] = mantel_test(
+                dist_sq[np.ix_(idx, idx)], cmat[np.ix_(idx, idx)], n_perm=999,
+            )
 
-    return cmat[ctx["iu"]], {"all": m_all, "RR": m_rr}
+    return cmat[ctx["iu"]], mantel
 
 
 def analyze(experiments, state):
@@ -262,6 +268,8 @@ def analyze(experiments, state):
                 "ch": ch,
                 "status": "ok",
                 "n_cells": ctx["n_cells"],
+                "n_responders": (None if ctx["row_mask"] is None
+                                 else int(ctx["row_mask"].sum())),
                 "pw_dist": np.asarray(ctx["pw_dist"], dtype=float),
                 "pw_corr": np.asarray(pw_corr, dtype=float),
                 "pair_classes": ctx["pair_classes"],
@@ -275,7 +283,7 @@ def analyze(experiments, state):
         # Pooled-across-channels replicate-level p-values
         combined = {
             "p_rr": _combined_mantel_pvalue(per_channel_pairs, "RR"),
-            "p_all": _combined_mantel_pvalue(per_channel_pairs, "all"),
+            "p_nn": _combined_mantel_pvalue(per_channel_pairs, "NN"),
         }
 
         n_channels = len(channels)
