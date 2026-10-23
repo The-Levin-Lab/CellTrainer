@@ -1,8 +1,9 @@
 """Write every value the preprint Figs 5–10 legends rest on to one table, for
 the supplementary statistics table: each statistical test drawn in Figs 6a, 7
 and 10, plus the descriptive values beside them (cell and pair counts, fit
-slopes and r, PCA variance, values left off the Fig 6c log axis, chamber means
-per train, shares of cells returning to baseline). Figs 6a and 10 test the
+slopes and r, PCA variance, values left off the Fig 6c log axis, Fig 6c median
+heights per train, chamber means per train, shares of cells returning to
+baseline). Figs 6a and 10 test the
 responders' and the non-responders' pairs separately; a subset with fewer
 than 4 cells in a chamber has no Mantel test (and no fit line), so its panel
 has a family of one.
@@ -260,7 +261,8 @@ def fig6a_rows():
 
 
 def fig6bc_rows():
-    """Fig 6b PCA variance explained; Fig 6c values the log axis cannot show."""
+    """Fig 6b PCA variance explained; Fig 6c values the log axis cannot show
+    and each group's median height per train."""
     mosaic = "c2c12_corr_pca_responses"
     mkey, _, fill = _mosaic_cell(mosaic, "pooled_pca_only")
     rows = [{"Figure": _fig_label(mosaic, mkey), "Experiment": C2C12,
@@ -287,6 +289,14 @@ def fig6bc_rows():
                      "Measure": f"Positive peak heights below the {_SPLIT_LOG_YMIN:g} axis minimum (count)",
                      "Replicate values": "; ".join(_g(x) for x in hidden),
                      "Estimate": hidden.size})
+        # Median per train over the heights the log axis draws (> 0)
+        k = payload["n_per_train"]
+        for t in range(len(payload[key]) // k):
+            h = np.concatenate(payload[key][t * k:(t + 1) * k])
+            h = h[h > 0]
+            rows.append({**base, "Measure": "Median peak height, heights > 0 (ΔF/F₀)",
+                         "Comparison": f"Train {t + 1} (cell × stimulus values pooled over its {k} stimuli)",
+                         "n": h.size, "Estimate": _g(np.median(h))})
     return rows
 
 

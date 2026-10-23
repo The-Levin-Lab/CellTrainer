@@ -161,8 +161,8 @@ the captions give raw and adjusted p.
 each test drawn in Figures 6a, 7 and 10 (chamber values, estimate with 95% CI,
 t, df, Cohen's dz, raw and Holm-adjusted p) and the descriptive values beside
 them (`Test` = "Descriptive (no test)": cell and pair counts, fit slopes and r,
-PCA variance, values left off the Fig 6c log axis, chamber means per train,
-shares of cells returning to baseline). Chambers are named as in the figures
+PCA variance, values left off the Fig 6c log axis, Fig 6c median heights per
+train, chamber means per train, shares of cells returning to baseline). Chambers are named as in the figures
 (C2C12 A–C). The correlation-vs-distance legends give each line's p and its
 Holm-adjusted p (the panel's two tests, responders and non-responders),
 titled with the test: the Mantel test per chamber (Fig 10), or the
