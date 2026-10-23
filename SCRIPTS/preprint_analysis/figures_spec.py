@@ -122,7 +122,8 @@ _add("corr_vs_dist_channel_pearson", FigureSpec(
     render=_corr.render_corr_vs_dist_channel,
     title="Pairwise Pearson r vs. distance: chamber {chamber}",
     xlabel="Pairwise distance (μm)", ylabel="Pearson r ({window_label})",
-    legend=_LEGEND_CORR,
+    # Lines carry the Mantel p and its Holm-adjusted p; the title names the test
+    legend={**_LEGEND_CORR, "test": "Mantel test, {n_perm} permutations"},
     caveat=_CORR_CAVEAT,
 ))
 _add("corr_vs_dist_combined_pearson", FigureSpec(
@@ -131,7 +132,9 @@ _add("corr_vs_dist_combined_pearson", FigureSpec(
     render=_corr.render_corr_vs_dist_combined,
     title="Pairwise Pearson r vs. distance",
     xlabel="Pairwise distance (μm)", ylabel="Pearson r ({window_label})",
-    legend=_LEGEND_CORR,
+    # Lines carry the t-test p and its Holm-adjusted p; the title names the test
+    legend={**_LEGEND_CORR,
+            "test": "t-test of per-chamber Mantel r vs 0 (n = {n_chambers} chambers)"},
     caveat=_CORR_CAVEAT,
 ))
 

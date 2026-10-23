@@ -164,6 +164,14 @@ def _holm_mantel_line(tests):
                         for (label, _), a in zip(tested, adj)) + "."]
 
 
+def _ttest_mantel_line(stat, p_adj):
+    """Caption line for one pooled-panel test: per-chamber Mantel r → t-test."""
+    return (f"    → t-test of per-chamber Mantel r vs 0: p = "
+            f"{_fmt_p_mantel(stat['p_value'])}, Holm-adjusted p = "
+            f"{_fmt_p_mantel(p_adj)} (n = {stat['n']} chambers, mean "
+            f"per-chamber r = {stat['mean_r']:.3f}).").replace("= -", "= −")
+
+
 def _facts_corr_channel(payload, fill, spec):
     """NRK per-chamber Pearson r vs distance (clean / caption legend)."""
     d, c = payload["pw_dist"], payload["pw_corr"]
@@ -194,8 +202,12 @@ def _facts_corr_channel(payload, fill, spec):
             f"    → Mantel p = {_fmt_p_mantel(m_all['p_value'])} "
             f"({m_all['n_perm']:,} permutations, {m_all['n_cells']} cells)."
         )
-    facts += _holm_mantel_line([("responders", payload.get("mantel_rr")),
-                                ("all cells", m_all)])
+    holm = _holm_mantel_line([("responders", payload.get("mantel_rr")),
+                              ("all cells", m_all)])
+    facts += holm
+    if holm:
+        facts.append("Legend p = Mantel p (titled with the permutation count); "
+                     "Holm p = that p Holm-adjusted across the panel's 2 tests.")
     # All-pairs cloud
     if pc:
         facts.append(
@@ -220,22 +232,17 @@ def _facts_corr_combined(payload, fill, spec):
         facts.append(_corr_fit_line("Responders-only (blue)", n, s, r))
         p_rr = payload.get("p_rr")
         if p_rr is not None:
-            facts.append(
-                f"    → replicate-level Mantel p = "
-                f"{_fmt_p_mantel(p_rr['p_value'])} (n = {p_rr['n']} channels, "
-                f"mean per-channel r = {p_rr['mean_r']:.3f})."
-            )
+            facts.append(_ttest_mantel_line(p_rr, payload.get("p_rr_holm")))
     n, s, r = _fit_stats(d, c)
     facts.append(_corr_fit_line("All cells (black line)", n, s, r))
     p_all = payload.get("p_all")
     if p_all is not None:
-        facts.append(
-            f"    → replicate-level Mantel p = "
-            f"{_fmt_p_mantel(p_all['p_value'])} (n = {p_all['n']} channels, "
-            f"mean per-channel r = {p_all['mean_r']:.3f})."
-        )
-    facts += _holm_mantel_line([("responders", payload.get("p_rr")),
-                                ("all cells", p_all)])
+        facts.append(_ttest_mantel_line(p_all, payload.get("p_all_holm")))
+    facts.append(
+        "Legend p = two-sided one-sample t-test of the per-chamber Mantel r "
+        "against 0; Holm p = that p Holm-adjusted across the panel's 2 tests "
+        "(responders, all cells). Per-chamber Mantel p are in the statistics "
+        "table.")
     n_pairs = _n_valid(np.ones(len(d), dtype=bool), d, c)
     facts.append(
         f"Gray points = all cell pairs ({n_pairs:,}), no fit line of their own; "

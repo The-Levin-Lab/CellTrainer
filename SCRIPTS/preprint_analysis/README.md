@@ -152,9 +152,17 @@ responders-only train-dynamics panels. Their stars and brackets mark p-values
 Holm-adjusted across the tests each panel draws (`common.stats.holm_panel`);
 the captions give raw and adjusted p.
 
-`make_stats_table.py` writes every test drawn in Figures 6a, 7 and 10 (chamber
-values, estimate with 95% CI, t, df, Cohen's dz, raw and Holm-adjusted p) to
-`results/stats/supplementary_table_statistics.csv`, reading the caches only. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
+`make_stats_table.py` writes every value the Figure 5–10 legends rest on to
+`results/stats/supplementary_table_statistics.csv`, reading the caches only:
+each test drawn in Figures 6a, 7 and 10 (chamber values, estimate with 95% CI,
+t, df, Cohen's dz, raw and Holm-adjusted p) and the descriptive values beside
+them (`Test` = "Descriptive (no test)": cell and pair counts, fit slopes and r,
+PCA variance, values left off the Fig 6c log axis, chamber means per train,
+shares of cells returning to baseline). Chambers are named as in the figures
+(C2C12 A–C). The correlation-vs-distance legends give each line's p and its
+Holm-adjusted p (the panel's two tests), titled with the test: the Mantel test
+per chamber (Fig 10), or the replicate-level t-test of the per-chamber Mantel
+r (Fig 6a). The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
 defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
 `run_aggregate_plots.sh`.
 

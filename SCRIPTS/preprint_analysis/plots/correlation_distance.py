@@ -12,9 +12,12 @@ Pairwise Pearson r vs. distance, as STANDALONE single-axis figures:
 The descriptive least-squares fit line (``scipy.linregress``) is recomputed HERE
 from the cached ``pw_dist`` / ``pw_corr`` vectors — it is deterministic. The
 Mantel p-values come from the cache (the analysis layer ran the permutation
-tests); this layer never recomputes a significance test. Label / title / caveat
-text lives centrally in ``figures_spec.py``; these functions pull it from the
-passed ``spec``.
+tests); this layer never recomputes a significance test. Each fit line carries
+its p and Holm-adjusted p (the panel's two tests, responders and all cells,
+adjusted together), under a legend title naming the test: the per-chamber
+Mantel test, or for the pooled panel the replicate-level t-test of the
+per-channel Mantel r against 0. Label / title / caveat text lives centrally in
+``figures_spec.py``; these functions pull it from the passed ``spec``.
 """
 import matplotlib.patheffects as pe
 import matplotlib.ticker as mticker
@@ -22,6 +25,7 @@ import numpy as np
 from matplotlib.patches import Patch
 from scipy.stats import linregress
 
+from common.stats import holm_correction
 from plots._base import (
     PLOT_PARAMS,
     clean_axes,
@@ -53,11 +57,19 @@ def _fmt_p(p):
     return f"{p:.1e}" if p < 1e-3 else f"{p:.2g}"
 
 
-def _mantel_line_label(base, stat):
-    """``base`` plus a replicate-level Mantel p suffix when one is available."""
+def _p_line_label(base, stat, p_adj):
+    """``base`` plus the line's p and its Holm-adjusted p when available; the
+    legend title (``spec.legend["test"]``) names the test."""
     if stat is None or not np.isfinite(stat.get("p_value", np.nan)):
         return base
-    return f"{base} (Mantel p = {_fmt_p(stat['p_value'])})"
+    return f"{base} (p = {_fmt_p(stat['p_value'])}, Holm p = {_fmt_p(p_adj)})"
+
+
+def _holm_pair(stat_rr, stat_all):
+    """Holm-adjusted p of a panel's two tests (responders, all cells), one
+    family; a missing test (None or NaN p) stays out of it and returns NaN."""
+    p = [np.nan if s is None else s.get("p_value", np.nan) for s in (stat_rr, stat_all)]
+    return tuple(float(a) for a in holm_correction(p))
 
 
 def _comma_thousands_xaxis(ax):
@@ -150,14 +162,14 @@ def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
 
 
 def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
-                          p_all=None, p_rr=None):
+                          p_all=None, p_rr=None, p_all_holm=None, p_rr_holm=None):
     """Scatter pairwise (distance, correlation), optionally split by pair class.
 
     When ``pair_classes`` is None or all-empty, falls back to a single fit.
     The scatter clouds carry no legend entries; the two fit lines are labeled
-    "Responders-only (Mantel p = …)" / "All cells (Mantel p = …)" from this
-    channel's cached per-cell Mantel result. Returns True if anything was drawn
-    (the caller adds the legend).
+    "Responders-only (p = …, Holm p = …)" / "All cells (p = …, Holm p = …)"
+    from this channel's cached per-cell Mantel results. Returns True if
+    anything was drawn (the caller adds the legend).
     """
     drew_any = False
     if pair_classes and any(np.asarray(m).any() for m in pair_classes.values()):
@@ -180,7 +192,7 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
                 pw_dist[rr_mask], pw_corr[rr_mask],
                 color=PAIR_CLASS_COLORS["RR"],
                 label_prefix=PAIR_CLASS_LABEL["RR"],
-                legend_label=_mantel_line_label(PAIR_CLASS_LABEL["RR"], p_rr),
+                legend_label=_p_line_label(PAIR_CLASS_LABEL["RR"], p_rr, p_rr_holm),
                 scatter_size=2,
                 outline=True,
                 line_zorder=4,  # over the all-cells line
@@ -192,7 +204,7 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
             pw_dist, pw_corr,
             color=PLOT_PARAMS["corr_fit_color"],
             label_prefix="All cells",
-            legend_label=_mantel_line_label("All cells", p_all),
+            legend_label=_p_line_label("All cells", p_all, p_all_holm),
             draw_scatter=False,
         )
     else:
@@ -212,8 +224,9 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
     """One per-chamber panel: pairwise Pearson r vs distance.
 
     ``payload`` carries this channel's cached ``pw_dist`` / ``pw_corr`` vectors,
-    ``pair_classes`` and the per-cell Mantel results (``mantel_all`` /
-    ``mantel_rr``), whose p-values go in the legend.
+    ``pair_classes``, the per-cell Mantel results (``mantel_all`` /
+    ``mantel_rr``) and their Holm-adjusted p (``p_all_holm`` / ``p_rr_holm``),
+    which go in the legend under a title naming the test.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
@@ -234,7 +247,9 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
         ax, pw_dist, pw_corr,
         pair_classes=pair_classes,
         p_all=p_all, p_rr=p_rr,
+        p_all_holm=payload.get("p_all_holm"), p_rr_holm=payload.get("p_rr_holm"),
     )
+    tested = any(s is not None and np.isfinite(s["p_value"]) for s in (p_rr, p_all))
 
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
     _comma_thousands_xaxis(ax)
@@ -243,15 +258,19 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
                  fontweight=P["title_fontweight"])
 
     if drew_any:
-        _legend_with_band(ax, spec, fill, loc="best");
+        title = legend_text(spec, "test", fill) if tested else ""
+        _legend_with_band(ax, spec, fill, loc="best", title=title or None,
+                          title_fontsize=P["legend_fontsize"], alignment="left");
 
 
 def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
     """One pooled panel: pairwise Pearson r vs distance, all channels combined.
 
     ``payload`` carries the per-channel ``pw_dist`` / ``pw_corr`` / ``pair_class``
-    lists already concatenated here, plus the cached replicate-level Mantel
-    results (``p_all`` / ``p_rr``) for the legend.
+    lists already concatenated here, plus the cached replicate-level results
+    (``p_all`` / ``p_rr``: t-test of the per-channel Mantel r against 0) and
+    their Holm-adjusted p (``p_all_holm`` / ``p_rr_holm``) for the legend,
+    whose title (``spec.legend["test"]``) names the test.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
@@ -261,6 +280,8 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
     merged_classes = payload.get("pair_classes")  # dict of arrays or None
     p_rr = payload.get("p_rr")
     p_all = payload.get("p_all")
+    tested = any(s is not None and np.isfinite(s.get("p_value", np.nan))
+                 for s in (p_rr, p_all))
 
     if merged_classes is not None and any(
         np.asarray(m).any() for m in merged_classes.values()
@@ -282,7 +303,8 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
                 dists[rr_mask], corrs[rr_mask],
                 color=PAIR_CLASS_COLORS["RR"],
                 label_prefix=f"{PAIR_CLASS_LABEL['RR']} (pooled)",
-                legend_label=_mantel_line_label(PAIR_CLASS_LABEL["RR"], p_rr),
+                legend_label=_p_line_label(PAIR_CLASS_LABEL["RR"], p_rr,
+                                           payload.get("p_rr_holm")),
                 scatter_size=2,
                 outline=True,
                 line_zorder=4,  # over the all-cells line
@@ -294,7 +316,8 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
             color=PLOT_PARAMS["corr_fit_color"],
             label_prefix="All cells pooled",
             draw_scatter=False,
-            legend_label=_mantel_line_label("All cells", p_all),
+            legend_label=_p_line_label("All cells", p_all,
+                                       payload.get("p_all_holm")),
         )
     else:
         _fit_and_plot_subset(
@@ -310,7 +333,9 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
     ax.set_title(title_of(spec, fill), fontsize=P["title_fontsize"],
                  fontweight=P["title_fontweight"])
 
-    _legend_with_band(ax, spec, fill, loc="lower right");
+    title = legend_text(spec, "test", fill) if tested else ""
+    _legend_with_band(ax, spec, fill, loc="lower right", title=title or None,
+                      title_fontsize=P["legend_fontsize"], alignment="left");
 
 
 # =============================================================================
@@ -334,6 +359,10 @@ def iter_figures(blob, exp_name):
     # ------------------------------------------------------------------ per-chamber
     for entry in chambers:
         mantel = entry["mantel"]
+        # The panel's two Mantel tests, Holm-adjusted as one family
+        tested = {k: (m if m and not m.get("insufficient") else None)
+                  for k, m in mantel.items()}
+        p_rr_holm, p_all_holm = _holm_pair(tested.get("RR"), tested.get("all"))
         yield (
             "corr_vs_dist_channel_pearson",
             {
@@ -342,6 +371,8 @@ def iter_figures(blob, exp_name):
                 "pair_classes": entry.get("pair_classes"),
                 "mantel_all": mantel["all"],
                 "mantel_rr": mantel["RR"],
+                "p_rr_holm": p_rr_holm,
+                "p_all_holm": p_all_holm,
             },
             {
                 "exp_name": exp_name,
@@ -350,6 +381,7 @@ def iter_figures(blob, exp_name):
                 "chamber": entry["chamber"],
                 "window_label": window_label,
                 "caveat": meta["caveat_per_channel"],
+                "n_perm": (mantel.get("all") or {}).get("n_perm"),
             },
         )
 
@@ -372,6 +404,8 @@ def iter_figures(blob, exp_name):
         if any_classes else None
     )
     cm = data["combined"]
+    # The panel's two replicate-level tests, Holm-adjusted as one family
+    p_rr_holm, p_all_holm = _holm_pair(cm["p_rr"], cm["p_all"])
     yield (
         "corr_vs_dist_combined_pearson",
         {
@@ -380,10 +414,13 @@ def iter_figures(blob, exp_name):
             "pair_classes": merged_classes,
             "p_rr": cm["p_rr"],
             "p_all": cm["p_all"],
+            "p_rr_holm": p_rr_holm,
+            "p_all_holm": p_all_holm,
         },
         {
             "exp_name": exp_name,
             "window_label": window_label,
             "caveat": meta["caveat_combined"],
+            "n_chambers": len(ok),
         },
     )
