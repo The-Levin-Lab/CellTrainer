@@ -160,14 +160,18 @@ the captions give raw and adjusted p.
 `results/stats/supplementary_table_statistics.csv`, reading the caches only:
 each test drawn in Figures 6a, 7 and 10 (chamber values, estimate with 95% CI,
 t, df, Cohen's dz, raw and Holm-adjusted p) and the descriptive values beside
-them (`Test` = "Descriptive (no test)": cell and pair counts, fit slopes and r,
-PCA variance, values left off the Fig 6c log axis, Fig 6c median heights per
-train, chamber means per train, shares of cells returning to baseline). Chambers are named as in the figures
-(C2C12 A–C). The correlation-vs-distance legends give each line's p and its
-Holm-adjusted p (the panel's two tests, responders and non-responders),
-titled with the test: the Mantel test per chamber (Fig 10), or the
-replicate-level t-test of the per-chamber Mantel r (Fig 6a). A panel with
-only one test (NRK chambers C and D) gives the raw p alone. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
+them (`Test` = "Descriptive (no test)": cell and pair counts, per-chamber
+responder thresholds, fit slopes and r, PCA variance, values left off the
+Fig 6c log axis, Fig 6c median heights per train, chamber means per train,
+shares of cells returning to baseline). Chambers are named as in the figures
+(C2C12 A–C; the single PC-3 chamber is "single chamber"). The
+correlation-vs-distance legends give each line's p and its Holm-adjusted p
+(the panel's two tests, responders and non-responders), titled with the test:
+the Mantel test per chamber (Fig 10), or the replicate-level t-test of the
+per-chamber Mantel r (Fig 6a). A panel with only one test (NRK chambers C and
+D) gives the raw p alone. The table also Holm-adjusts the per-chamber C2C12
+Mantel tests behind Fig 6a the same way, each chamber's responder and
+non-responder tests together. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
 defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
 `run_aggregate_plots.sh`.
 

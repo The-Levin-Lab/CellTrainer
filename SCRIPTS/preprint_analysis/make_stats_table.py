@@ -1,12 +1,14 @@
 """Write every value the preprint Figs 5–10 legends rest on to one table, for
 the supplementary statistics table: each statistical test drawn in Figs 6a, 7
-and 10, plus the descriptive values beside them (cell and pair counts, fit
-slopes and r, PCA variance, values left off the Fig 6c log axis, Fig 6c median
-heights per train, chamber means per train, shares of cells returning to
-baseline). Figs 6a and 10 test the
-responders' and the non-responders' pairs separately; a subset with fewer
-than 4 cells in a chamber has no Mantel test (and no fit line), so its panel
-has a family of one.
+and 10, plus the descriptive values beside them (cell and pair counts,
+per-chamber responder thresholds, fit slopes and r, PCA variance, values left
+off the Fig 6c log axis, Fig 6c median heights per train, chamber means per
+train, shares of cells returning to baseline). Figs 6a and 10 test the
+responders' and the non-responders' pairs separately; each chamber's two
+Mantel tests are Holm-adjusted together (the Fig 10 panels, and the
+per-chamber inputs to Fig 6a's t-tests). A subset with fewer than 4 cells in
+a chamber has no Mantel test (and no fit line), so its chamber has a family
+of one.
 
     python SCRIPTS/preprint_analysis/make_stats_table.py
 
@@ -15,7 +17,8 @@ renders, so Fig 7's Holm-adjusted p-values are the ones its stars and brackets
 use; each t-test is recomputed from the chamber values and checked against
 the cached p. Descriptive rows have Test = "Descriptive (no test)". Chambers
 are named as in the figures (C2C12 A–C in channel order, NRK by its chamber
-letter); "Replicates" lists them in the order of "Replicate values". Writes
+letter; the single PC-3 chamber is "single chamber"); "Replicates" lists them
+in the order of "Replicate values". Writes
 ``results/stats/supplementary_table_statistics.csv`` (UTF-8 with BOM, so Excel
 shows Δ and − correctly).
 """
@@ -28,7 +31,7 @@ from scipy import stats
 from scipy.stats import linregress
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common.config import OUT_ROOT
+from common.config import EXPERIMENTS, OUT_ROOT
 from common.io_paths import load_analysis_cache
 from common.stats import holm_correction, one_sample_t_dz
 from plots.mosaics import MOSAICS, _find_instance, panel_letter
@@ -51,6 +54,9 @@ DESCRIPTIVE = "Descriptive (no test)"
 C2C12 = "c2c12_dmso_09APR26"
 PC3 = "pc3_dmso_23MAR26"
 NRK = "nrk_acid_13APR26"
+
+# Replicate name of an experiment recorded in one unlettered chamber (PC-3)
+SINGLE_CHAMBER = "single chamber"
 
 # Pair subsets of the correlation-vs-distance panels -> row label
 PAIR_SUBSETS = (("Responders", "RR"), ("Non-responders", "NN"))
@@ -95,9 +101,12 @@ def _chamber_name(entry, index):
 
 def _channel_chambers(channels):
     """Chamber names of an experiment's channels, in channel order: NRK
-    channels end in their chamber letter ("channel 1 A"), wells are lettered."""
+    channels end in their chamber letter ("channel 1 A"), wells are lettered,
+    and a lone unlettered well (PC-3) is the single chamber."""
     if all(ch.split()[-1].isalpha() for ch in channels):
         return [ch.split()[-1] for ch in channels]
+    if len(channels) == 1:
+        return [SINGLE_CHAMBER]
     return _letters(len(channels))
 
 
@@ -191,6 +200,31 @@ def count_rows():
     return rows
 
 
+def threshold_rows():
+    """Each chamber's responder threshold T: the (1 − alpha) percentile of the
+    null |mean response| over the chamber's cells and pseudo-replicates. A cell
+    is a responder when its mean response crosses T in the stimulus's
+    direction (≥ +T for DMSO, ≤ −T for acid)."""
+    rows = []
+    for exp, figs in COUNT_FIGS.items():
+        data = load_analysis_cache(exp, "responders")["data"]
+        pct = 100 * (1 - data["params"]["alpha"])
+        sign = ("≥ +T" if EXPERIMENTS[exp].get("response_direction", "increase") == "increase"
+                else "≤ −T")
+        thresholds = data["thresholds"]
+        for (ch, t), chamber in zip(thresholds.items(), _channel_chambers(list(thresholds))):
+            name = "Single chamber" if chamber == SINGLE_CHAMBER else f"Chamber {chamber}"
+            rows.append({
+                "Figure": figs["Responders"], "Experiment": exp, "Cells": "All cells",
+                "Measure": "Responder threshold T (ΔF/F₀)",
+                "Comparison": (f"{name}: {pct:g}th percentile of the chamber's null "
+                               f"|mean response|; responder if mean response {sign}"),
+                "Test": DESCRIPTIVE, "Replicate unit": "cell",
+                "n": len(data["masks"][ch]), "Estimate": _g(t),
+            })
+    return rows
+
+
 def _corr_rows(mosaic, spec_key):
     """Per-chamber Mantel rows for every ``spec_key`` cell of ``mosaic``."""
     m = MOSAICS[mosaic]
@@ -222,8 +256,9 @@ def _corr_rows(mosaic, spec_key):
 def fig6a_rows():
     """Fig 6a: per-chamber Mantel r of the responders' and the non-responders'
     pairs, each tested across chambers (the panel's two tests, Holm-adjusted
-    together), the per-chamber Mantel tests they combine (outside the family),
-    then the descriptive fits over the pooled pairs."""
+    together), the per-chamber Mantel tests they combine (each chamber's two
+    Holm-adjusted together, as in Fig 10), then the descriptive fits over the
+    pooled pairs."""
     mosaic = "c2c12_corr_pca_responses"
     mkey, payload, _ = _mosaic_cell(mosaic, "corr_vs_dist_combined_pearson")
     fig = _fig_label(mosaic, mkey)
@@ -247,8 +282,7 @@ def fig6a_rows():
         row.update({"Holm family size": len(ps), "p (Holm-adjusted)": _g(a)})
     per_chamber = _corr_rows(mosaic, "corr_vs_dist_combined_pearson")
     for row in per_chamber:
-        row.update({"Figure": fig + " (per chamber, input to the test above)",
-                    "Holm family size": "", "p (Holm-adjusted)": ""})
+        row["Figure"] = fig + " (per chamber, input to the test above)"
     d, c = payload["pw_dist"], payload["pw_corr"]
     letters = _letters(len(data["per_channel"]))
     pooled = f"Pairs pooled over chambers {letters[0]}–{letters[-1]}"
@@ -387,7 +421,8 @@ def fig10_rows():
 
 
 def main():
-    rows = count_rows() + fig6a_rows() + fig6bc_rows() + fig7_rows() + fig10_rows()
+    rows = (count_rows() + threshold_rows() + fig6a_rows() + fig6bc_rows()
+            + fig7_rows() + fig10_rows())
     os.makedirs(os.path.dirname(OUT_CSV), exist_ok=True)
     with open(OUT_CSV, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
