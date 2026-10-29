@@ -1,0 +1,93 @@
+﻿Figure,Experiment,Cells,Measure,Comparison,Test,Replicate unit,n,Replicates,Replicate values,Estimate,95% CI low,95% CI high,t,df,Cohen's dz,p,Holm family size,p (Holm-adjusted)
+"Figs. 5b, 6b, 8b",c2c12_dmso_09APR26,All cells,Cells (count),Total over chambers,Descriptive (no test),chamber,3,A; B; C,185; 276; 232,693,,,,,,,,
+"Figs. 5c, 6a, 6b, 6c, 7, 8b, 8d",c2c12_dmso_09APR26,Responders,Cells (count),Total over chambers,Descriptive (no test),chamber,3,A; B; C,40; 123; 90,253,,,,,,,,
+"Figs. 6a, 6b, 6c",c2c12_dmso_09APR26,Non-responders,Cells (count),Total over chambers,Descriptive (no test),chamber,3,A; B; C,145; 153; 142,440,,,,,,,,
+Fig. 8c,pc3_dmso_23MAR26,All cells,Cells (count),Total over chambers,Descriptive (no test),chamber,1,single chamber,338,338,,,,,,,,
+"Figs. 8c, 8e",pc3_dmso_23MAR26,Responders,Cells (count),Total over chambers,Descriptive (no test),chamber,1,single chamber,174,174,,,,,,,,
+"Figs. 10a, 10c, 10e, 10g",nrk_acid_13APR26,All cells,Cells (count),Total over chambers,Descriptive (no test),chamber,4,A; C; B; D,64; 59; 76; 42,241,,,,,,,,
+"Figs. 10b, 10d, 10f, 10h",nrk_acid_13APR26,Responders,Cells (count),Total over chambers,Descriptive (no test),chamber,4,A; C; B; D,55; 56; 60; 42,213,,,,,,,,
+"Figs. 10b, 10d, 10f, 10h",nrk_acid_13APR26,Non-responders,Cells (count),Total over chambers,Descriptive (no test),chamber,4,A; C; B; D,9; 3; 16; 0,28,,,,,,,,
+"Figs. 5c, 6a, 6b, 6c, 7, 8b, 8d",c2c12_dmso_09APR26,All cells,Responder threshold T (ΔF/F₀),Chamber A: 95th percentile of the chamber's null |mean response|; responder if mean response ≥ +T,Descriptive (no test),cell,185,,,0.1043,,,,,,,,
+"Figs. 5c, 6a, 6b, 6c, 7, 8b, 8d",c2c12_dmso_09APR26,All cells,Responder threshold T (ΔF/F₀),Chamber B: 95th percentile of the chamber's null |mean response|; responder if mean response ≥ +T,Descriptive (no test),cell,276,,,0.03506,,,,,,,,
+"Figs. 5c, 6a, 6b, 6c, 7, 8b, 8d",c2c12_dmso_09APR26,All cells,Responder threshold T (ΔF/F₀),Chamber C: 95th percentile of the chamber's null |mean response|; responder if mean response ≥ +T,Descriptive (no test),cell,232,,,0.0514,,,,,,,,
+"Figs. 8c, 8e",pc3_dmso_23MAR26,All cells,Responder threshold T (ΔF/F₀),Single chamber: 95th percentile of the chamber's null |mean response|; responder if mean response ≥ +T,Descriptive (no test),cell,338,,,0.156,,,,,,,,
+"Figs. 10b, 10d, 10f, 10h",nrk_acid_13APR26,All cells,Responder threshold T (ΔF/F₀),Chamber A: 95th percentile of the chamber's null |mean response|; responder if mean response ≤ −T,Descriptive (no test),cell,64,,,0.01226,,,,,,,,
+"Figs. 10b, 10d, 10f, 10h",nrk_acid_13APR26,All cells,Responder threshold T (ΔF/F₀),Chamber C: 95th percentile of the chamber's null |mean response|; responder if mean response ≤ −T,Descriptive (no test),cell,59,,,0.01083,,,,,,,,
+"Figs. 10b, 10d, 10f, 10h",nrk_acid_13APR26,All cells,Responder threshold T (ΔF/F₀),Chamber B: 95th percentile of the chamber's null |mean response|; responder if mean response ≤ −T,Descriptive (no test),cell,76,,,0.01567,,,,,,,,
+"Figs. 10b, 10d, 10f, 10h",nrk_acid_13APR26,All cells,Responder threshold T (ΔF/F₀),Chamber D: 95th percentile of the chamber's null |mean response|; responder if mean response ≤ −T,Descriptive (no test),cell,42,,,0.01069,,,,,,,,
+Fig. 6a,c2c12_dmso_09APR26,Responders,Per-chamber Mantel r,Mean across chambers vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,-0.0742; -0.0956; -0.07858,-0.08279,-0.1109,-0.0547,-12.68,2,-7.32,0.00616,2,0.01232
+Fig. 6a,c2c12_dmso_09APR26,Non-responders,Per-chamber Mantel r,Mean across chambers vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,-0.02332; -0.05387; 0.07872,0.0005097,-0.172,0.173,0.01,2,0.01,0.991,2,0.991
+"Fig. 6a (per chamber, input to the test above)",c2c12_dmso_09APR26,Responders,Pearson r vs distance,Chamber A,"Mantel permutation test (cell labels), 999 permutations",cell,40,,,-0.0742,,,,,,0.445,2,0.89
+"Fig. 6a (per chamber, input to the test above)",c2c12_dmso_09APR26,Non-responders,Pearson r vs distance,Chamber A,"Mantel permutation test (cell labels), 999 permutations",cell,145,,,-0.02332,,,,,,0.651,2,0.89
+"Fig. 6a (per chamber, input to the test above)",c2c12_dmso_09APR26,Responders,Pearson r vs distance,Chamber B,"Mantel permutation test (cell labels), 999 permutations",cell,123,,,-0.0956,,,,,,0.016,2,0.032
+"Fig. 6a (per chamber, input to the test above)",c2c12_dmso_09APR26,Non-responders,Pearson r vs distance,Chamber B,"Mantel permutation test (cell labels), 999 permutations",cell,153,,,-0.05387,,,,,,0.121,2,0.121
+"Fig. 6a (per chamber, input to the test above)",c2c12_dmso_09APR26,Responders,Pearson r vs distance,Chamber C,"Mantel permutation test (cell labels), 999 permutations",cell,90,,,-0.07858,,,,,,0.143,2,0.143
+"Fig. 6a (per chamber, input to the test above)",c2c12_dmso_09APR26,Non-responders,Pearson r vs distance,Chamber C,"Mantel permutation test (cell labels), 999 permutations",cell,142,,,0.07872,,,,,,0.053,2,0.106
+Fig. 6a,c2c12_dmso_09APR26,Responders,"Least-squares slope, pairwise r on distance (Δr/μm)",Pairs pooled over chambers A–C,Descriptive (no test),cell pair,12288,,,-5.487e-05,,,,,,,,
+Fig. 6a,c2c12_dmso_09APR26,Responders,"Least-squares fit r, pairwise r vs distance",Pairs pooled over chambers A–C,Descriptive (no test),cell pair,12288,,,-0.07856,,,,,,,,
+Fig. 6a,c2c12_dmso_09APR26,Non-responders,"Least-squares slope, pairwise r on distance (Δr/μm)",Pairs pooled over chambers A–C,Descriptive (no test),cell pair,32079,,,-1.483e-06,,,,,,,,
+Fig. 6a,c2c12_dmso_09APR26,Non-responders,"Least-squares fit r, pairwise r vs distance",Pairs pooled over chambers A–C,Descriptive (no test),cell pair,32079,,,-0.001735,,,,,,,,
+Fig. 6b,c2c12_dmso_09APR26,All cells,Variance explained by PC1 (%),PCA over cells pooled from all chambers,Descriptive (no test),cell,693,,,27.32,,,,,,,,
+Fig. 6b,c2c12_dmso_09APR26,All cells,Variance explained by PC2 (%),PCA over cells pooled from all chambers,Descriptive (no test),cell,693,,,14.13,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Responders,"Peak heights ≤ 0, not drawn (count)",Of the n cell × stimulus peak heights (15 stimuli),Descriptive (no test),cell × stimulus,3795,,,22,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Responders,"Peak heights ≤ 0, not drawn (%)",Of the n cell × stimulus peak heights (15 stimuli),Descriptive (no test),cell × stimulus,3795,,,0.5797,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Responders,Positive peak heights below the 0.0001 axis minimum (count),Of the n cell × stimulus peak heights (15 stimuli),Descriptive (no test),cell × stimulus,3795,,,0,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Responders,"Median peak height, heights > 0 (ΔF/F₀)",Train 1 (cell × stimulus values pooled over its 5 stimuli),Descriptive (no test),cell × stimulus,1257,,,0.06274,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Responders,"Median peak height, heights > 0 (ΔF/F₀)",Train 2 (cell × stimulus values pooled over its 5 stimuli),Descriptive (no test),cell × stimulus,1258,,,0.07501,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Responders,"Median peak height, heights > 0 (ΔF/F₀)",Train 3 (cell × stimulus values pooled over its 5 stimuli),Descriptive (no test),cell × stimulus,1258,,,0.09022,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Non-responders,"Peak heights ≤ 0, not drawn (count)",Of the n cell × stimulus peak heights (15 stimuli),Descriptive (no test),cell × stimulus,6600,,,114,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Non-responders,"Peak heights ≤ 0, not drawn (%)",Of the n cell × stimulus peak heights (15 stimuli),Descriptive (no test),cell × stimulus,6600,,,1.727,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Non-responders,Positive peak heights below the 0.0001 axis minimum (count),Of the n cell × stimulus peak heights (15 stimuli),Descriptive (no test),cell × stimulus,6600,,5.299e-06,1,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Non-responders,"Median peak height, heights > 0 (ΔF/F₀)",Train 1 (cell × stimulus values pooled over its 5 stimuli),Descriptive (no test),cell × stimulus,2159,,,0.02514,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Non-responders,"Median peak height, heights > 0 (ΔF/F₀)",Train 2 (cell × stimulus values pooled over its 5 stimuli),Descriptive (no test),cell × stimulus,2160,,,0.02921,,,,,,,,
+Fig. 6c,c2c12_dmso_09APR26,Non-responders,"Median peak height, heights > 0 (ΔF/F₀)",Train 3 (cell × stimulus values pooled over its 5 stimuli),Descriptive (no test),cell × stimulus,2167,,,0.03087,,,,,,,,
+Fig. 7c,c2c12_dmso_09APR26,Responders,Mean peak height (ΔF/F₀),Train 1 (chamber mean over cells),Descriptive (no test),chamber,3,A; B; C,0.2383; 0.08587; 0.1424,0.1555,,,,,,,,
+Fig. 7c,c2c12_dmso_09APR26,Responders,Mean peak height (ΔF/F₀),Train 2 (chamber mean over cells),Descriptive (no test),chamber,3,A; B; C,0.3292; 0.1093; 0.1787,0.2057,,,,,,,,
+Fig. 7c,c2c12_dmso_09APR26,Responders,Mean peak height (ΔF/F₀),Train 3 (chamber mean over cells),Descriptive (no test),chamber,3,A; B; C,0.3521; 0.1229; 0.2336,0.2362,,,,,,,,
+Fig. 7c,c2c12_dmso_09APR26,Responders,Mean peak height (ΔF/F₀),Train 3 − train 1,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,0.1137; 0.03707; 0.09121,0.08067,-0.01722,0.1786,3.55,2,2.05,0.07115,1,0.07115
+Fig. 7d,c2c12_dmso_09APR26,Responders,Mean peak width (min),Train 1 (chamber mean over cells),Descriptive (no test),chamber,3,A; B; C,5.731; 4.922; 5.848,5.5,,,,,,,,
+Fig. 7d,c2c12_dmso_09APR26,Responders,Mean peak width (min),Train 2 (chamber mean over cells),Descriptive (no test),chamber,3,A; B; C,5.241; 4.859; 5.562,5.221,,,,,,,,
+Fig. 7d,c2c12_dmso_09APR26,Responders,Mean peak width (min),Train 3 (chamber mean over cells),Descriptive (no test),chamber,3,A; B; C,5.042; 5.197; 5.732,5.324,,,,,,,,
+Fig. 7d,c2c12_dmso_09APR26,Responders,Mean peak width (min),Train 3 − train 1,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,-0.6888; 0.2747; -0.1161,-0.1768,-1.381,1.027,-0.63,2,-0.36,0.5921,1,0.5921
+Fig. 7e,c2c12_dmso_09APR26,Responders,Pulses returning to baseline (of 5),Train 1 (chamber mean over cells),Descriptive (no test),chamber,3,A; B; C,4.075; 4.512; 4.289,4.292,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Pulses returning to baseline (of 5),Train 2 (chamber mean over cells),Descriptive (no test),chamber,3,A; B; C,4.7; 4.797; 4.611,4.703,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Pulses returning to baseline (of 5),Train 3 (chamber mean over cells),Descriptive (no test),chamber,3,A; B; C,4.75; 4.797; 4.433,4.66,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Cells returning to baseline on 5/5 pulses (%),Train 1 (share of chamber's cells),Descriptive (no test),chamber,3,A; B; C,47.5; 69.92; 56.67,58.03,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Cells returning to baseline on 4/5 pulses (%),Train 1 (share of chamber's cells),Descriptive (no test),chamber,3,A; B; C,20; 17.89; 24.44,20.78,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Cells returning to baseline on ≤3/5 pulses (%),Train 1 (share of chamber's cells),Descriptive (no test),chamber,3,A; B; C,32.5; 12.2; 18.89,21.19,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Cells returning to baseline on 5/5 pulses (%),Train 2 (share of chamber's cells),Descriptive (no test),chamber,3,A; B; C,77.5; 83.74; 74.44,78.56,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Cells returning to baseline on 4/5 pulses (%),Train 2 (share of chamber's cells),Descriptive (no test),chamber,3,A; B; C,15; 13.82; 16.67,15.16,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Cells returning to baseline on ≤3/5 pulses (%),Train 2 (share of chamber's cells),Descriptive (no test),chamber,3,A; B; C,7.5; 2.439; 8.889,6.276,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Cells returning to baseline on 5/5 pulses (%),Train 3 (share of chamber's cells),Descriptive (no test),chamber,3,A; B; C,77.5; 81.3; 61.11,73.3,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Cells returning to baseline on 4/5 pulses (%),Train 3 (share of chamber's cells),Descriptive (no test),chamber,3,A; B; C,20; 17.07; 24.44,20.51,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Cells returning to baseline on ≤3/5 pulses (%),Train 3 (share of chamber's cells),Descriptive (no test),chamber,3,A; B; C,2.5; 1.626; 14.44,6.19,,,,,,,,
+Fig. 7e,c2c12_dmso_09APR26,Responders,Pulses returning to baseline (of 5),Train 3 − train 1,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,0.675; 0.2846; 0.1444,0.368,-0.315,1.051,2.32,2,1.34,0.1463,1,0.1463
+Fig. 7f,c2c12_dmso_09APR26,Responders,Height trend score,Train 1 vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,1.375; 1.228; 1.511,1.371,1.019,1.723,16.75,2,9.67,0.003544,4,0.01418
+Fig. 7f,c2c12_dmso_09APR26,Responders,Height trend score,Train 2 vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,0.625; 0.5447; 0.7444,0.6381,0.3884,0.8877,11.00,2,6.35,0.008169,4,0.01634
+Fig. 7f,c2c12_dmso_09APR26,Responders,Height trend score,Train 3 vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,0.125; 0.03252; 0.5222,0.2266,-0.4197,0.8729,1.51,2,0.87,0.2705,4,0.2705
+Fig. 7f,c2c12_dmso_09APR26,Responders,Height trend score,Train 3 − train 1,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,-1.25; -1.195; -0.9889,-1.145,-1.487,-0.8027,-14.40,2,-8.31,0.004787,4,0.01436
+Fig. 7g,c2c12_dmso_09APR26,Responders,Width trend score,Train 1 vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,0.3; 0.9268; 0.5667,0.5978,-0.1836,1.379,3.29,2,1.90,0.08121,4,0.285
+Fig. 7g,c2c12_dmso_09APR26,Responders,Width trend score,Train 2 vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,1.3; 0.187; 0.6444,0.7105,-0.6792,2.1,2.20,2,1.27,0.1588,4,0.3177
+Fig. 7g,c2c12_dmso_09APR26,Responders,Width trend score,Train 3 vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,0.7; 0.2276; 0.6,0.5092,-0.1091,1.128,3.54,2,2.05,0.07125,4,0.285
+Fig. 7g,c2c12_dmso_09APR26,Responders,Width trend score,Train 3 − train 1,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,0.4; -0.6992; 0.03333,-0.08862,-1.479,1.302,-0.27,2,-0.16,0.8096,4,0.8096
+Fig. 7h,c2c12_dmso_09APR26,Responders,Anticipation (rest z at +10 min),Rest after train 1 vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,-0.3965; 0.4743; -0.7358,-0.2193,-1.77,1.331,-0.61,2,-0.35,0.6047,3,0.6047
+Fig. 7h,c2c12_dmso_09APR26,Responders,Anticipation (rest z at +10 min),Rest after train 2 vs 0,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,0.02163; 1.026; 0.2222,0.4232,-0.8969,1.743,1.38,2,0.80,0.3018,3,0.6035
+Fig. 7h,c2c12_dmso_09APR26,Responders,Anticipation (rest z at +10 min),Rest after train 2 − rest after train 1,"One-sample t-test vs 0, two-sided",chamber,3,A; B; C,0.4182; 0.5515; 0.958,0.6426,-0.05598,1.341,3.96,2,2.29,0.05831,3,0.1749
+Fig. 10b,nrk_acid_13APR26,Responders,Pearson r vs distance,Chamber A,"Mantel permutation test (cell labels), 999 permutations",cell,55,,,-0.4331,,,,,,0.001,2,0.002
+Fig. 10b,nrk_acid_13APR26,Non-responders,Pearson r vs distance,Chamber A,"Mantel permutation test (cell labels), 999 permutations",cell,9,,,-0.2244,,,,,,0.277,2,0.277
+Fig. 10b,nrk_acid_13APR26,Responders,"Least-squares slope, pairwise r on distance (Δr/μm)",Chamber A,Descriptive (no test),cell pair,1485,,,-0.0002989,,,,,,,,
+Fig. 10b,nrk_acid_13APR26,Responders,"Least-squares fit r, pairwise r vs distance",Chamber A,Descriptive (no test),cell pair,1485,,,-0.4331,,,,,,,,
+Fig. 10b,nrk_acid_13APR26,Non-responders,"Least-squares slope, pairwise r on distance (Δr/μm)",Chamber A,Descriptive (no test),cell pair,36,,,-8.18e-05,,,,,,,,
+Fig. 10b,nrk_acid_13APR26,Non-responders,"Least-squares fit r, pairwise r vs distance",Chamber A,Descriptive (no test),cell pair,36,,,-0.2244,,,,,,,,
+Fig. 10d,nrk_acid_13APR26,Responders,Pearson r vs distance,Chamber C,"Mantel permutation test (cell labels), 999 permutations",cell,56,,,-0.2807,,,,,,0.001,1,0.001
+Fig. 10d,nrk_acid_13APR26,Responders,"Least-squares slope, pairwise r on distance (Δr/μm)",Chamber C,Descriptive (no test),cell pair,1540,,,-0.0001839,,,,,,,,
+Fig. 10d,nrk_acid_13APR26,Responders,"Least-squares fit r, pairwise r vs distance",Chamber C,Descriptive (no test),cell pair,1540,,,-0.2807,,,,,,,,
+Fig. 10f,nrk_acid_13APR26,Responders,Pearson r vs distance,Chamber B,"Mantel permutation test (cell labels), 999 permutations",cell,60,,,-0.4823,,,,,,0.001,2,0.002
+Fig. 10f,nrk_acid_13APR26,Non-responders,Pearson r vs distance,Chamber B,"Mantel permutation test (cell labels), 999 permutations",cell,16,,,-0.8031,,,,,,0.001,2,0.002
+Fig. 10f,nrk_acid_13APR26,Responders,"Least-squares slope, pairwise r on distance (Δr/μm)",Chamber B,Descriptive (no test),cell pair,1770,,,-0.0004155,,,,,,,,
+Fig. 10f,nrk_acid_13APR26,Responders,"Least-squares fit r, pairwise r vs distance",Chamber B,Descriptive (no test),cell pair,1770,,,-0.4823,,,,,,,,
+Fig. 10f,nrk_acid_13APR26,Non-responders,"Least-squares slope, pairwise r on distance (Δr/μm)",Chamber B,Descriptive (no test),cell pair,120,,,-0.0002264,,,,,,,,
+Fig. 10f,nrk_acid_13APR26,Non-responders,"Least-squares fit r, pairwise r vs distance",Chamber B,Descriptive (no test),cell pair,120,,,-0.8031,,,,,,,,
+Fig. 10h,nrk_acid_13APR26,Responders,Pearson r vs distance,Chamber D,"Mantel permutation test (cell labels), 999 permutations",cell,42,,,-0.5674,,,,,,0.001,1,0.001
+Fig. 10h,nrk_acid_13APR26,Responders,"Least-squares slope, pairwise r on distance (Δr/μm)",Chamber D,Descriptive (no test),cell pair,861,,,-0.0002939,,,,,,,,
+Fig. 10h,nrk_acid_13APR26,Responders,"Least-squares fit r, pairwise r vs distance",Chamber D,Descriptive (no test),cell pair,861,,,-0.5674,,,,,,,,
