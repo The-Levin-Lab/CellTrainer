@@ -3,7 +3,7 @@
 The old 2-row ``<ch>_dff`` (corrected + dF/F0, shared x) is decomposed into two
 standalone single-axis figures — ``{ch}_dff_raw`` and ``{ch}_dff_norm`` — over
 all cells. Experiments that set ``exploratory_figures`` also get the responder /
-non-responder subsets of both and the pooled-traces figure. Label/title/legend
+weak responder subsets of both and the pooled-traces figure. Label/title/legend
 text lives centrally in ``figures_spec.py``; these functions pull it from the
 passed ``spec``.
 
@@ -37,7 +37,7 @@ BG_TITLE_MAX_FRAMES = 10
 # (filename suffix, subset key) for the cell subsets of each trace figure; the
 # last two are exploratory only
 SUBSETS = [("", None), ("_responders", "responders"),
-           ("_non_responders", "non_responders")]
+           ("_weak_responders", "weak_responders")]
 
 
 def render_dff_trace(ax, payload, spec, *, fill):
@@ -112,7 +112,7 @@ def render_dff_pooled_traces(ax, payload, spec, *, fill):
 
 
 def render_responder_traces(axes, payload, spec, *, fill):
-    """Non-responders' dF/F0 (top) and responders' (bottom), thin lines under
+    """Weak responders' dF/F0 (top) and responders' (bottom), thin lines under
     the group mean ± 1 s.e.m., on a shared y-range from the
     ``trace_ylim_pct`` percentiles of the channel's values."""
     P = PLOT_PARAMS
@@ -121,7 +121,7 @@ def render_responder_traces(axes, payload, spec, *, fill):
     mask = payload["mask"]
     lo, hi = np.nanpercentile(mat, P["trace_ylim_pct"])
     pad = 0.05 * (hi - lo)
-    for ax, key, rows in zip(axes, ("nonresponders", "responders"),
+    for ax, key, rows in zip(axes, ("weak_responders", "responders"),
                              (mat[~mask], mat[mask])):
         clean_axes(ax)
         line_color, mean_color = SUBSET_LINE_COLORS[key]
@@ -217,7 +217,7 @@ def iter_figures(blob, exp_name):
                 if not mask.any():
                     continue
                 sel = mask
-                word = "responder" if subset == "responders" else "non-responder"
+                word = "responder" if subset == "responders" else "weak responder"
                 cell_str = f"{int(mask.sum())}/{n_all} {word} cells"
             fill = {"exp_name": exp_name, "ch": ch, "subset_suffix": suffix,
                     "cell_str": cell_str, "n_stims": d["n_stims"]}

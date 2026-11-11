@@ -130,12 +130,12 @@ CADENCE_MATCH = {
 #
 # exploratory_figures (optional):
 #   True also renders the standalone figures no mosaic uses: the responder /
-#   non-responder dF/F0 trace stacks and the pooled dF/F0 traces (and has
+#   weak responder dF/F0 trace stacks and the pooled dF/F0 traces (and has
 #   analyze_dff.py cache the pooled all-cells matrix they need). Without it,
 #   make_figures.py renders only the mosaic panels.
 #
 # responder_trace_figures (optional):
-#   True also renders each channel's non-responder and responder dF/F0
+#   True also renders each channel's weak responder and responder dF/F0
 #   traces (``{ch}_responder_traces``; no mosaic uses it).
 #
 # sliding_corr_window_minutes (optional):

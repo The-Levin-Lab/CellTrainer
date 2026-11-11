@@ -40,7 +40,7 @@ OVERVIEW_ORDER = [
     "average_peak_responders_stim8",
     "corr_vs_dist_combined_pearson",
     "pooled_response_violin_height_dff_responders",
-    "pooled_response_violin_height_dff_nonresponders",
+    "pooled_response_violin_height_dff_weak_responders",
     "pooled_response_violin_height_dff_split",
 ]
 PER_CHANNEL_ORDER = [
@@ -48,8 +48,8 @@ PER_CHANNEL_ORDER = [
     "dff_norm",
     "dff_raw_responders",
     "dff_norm_responders",
-    "dff_raw_non_responders",
-    "dff_norm_non_responders",
+    "dff_raw_weak_responders",
+    "dff_norm_weak_responders",
     "corr_vs_dist_pearson",
     "hw_lum_log",
 ]
@@ -66,18 +66,18 @@ CATEGORY_LABELS = {
     "pooled_response_violin_height_dff_responders": (
         "Per-stimulus response height (dF/F0) — responders only"
     ),
-    "pooled_response_violin_height_dff_nonresponders": (
-        "Per-stimulus response height (dF/F0) — non-responders only"
+    "pooled_response_violin_height_dff_weak_responders": (
+        "Per-stimulus response height (dF/F0) — weak responders only"
     ),
     "pooled_response_violin_height_dff_split": (
-        "Per-stimulus response height (dF/F0) — non-responders vs responders"
+        "Per-stimulus response height (dF/F0) — weak responders vs responders"
     ),
     "dff_raw": "Corrected per-cell traces",
     "dff_norm": "dF/F0 normalized traces",
     "dff_raw_responders": "Corrected per-cell traces — responders only",
     "dff_norm_responders": "dF/F0 normalized traces — responders only",
-    "dff_raw_non_responders": "Corrected per-cell traces — non-responders only",
-    "dff_norm_non_responders": "dF/F0 normalized traces — non-responders only",
+    "dff_raw_weak_responders": "Corrected per-cell traces — weak responders only",
+    "dff_norm_weak_responders": "dF/F0 normalized traces — weak responders only",
     "corr_vs_dist_pearson": "Pairwise Pearson r vs. distance",
     "hw_lum_log": "Hardware feedback fluorescence (log)",
 }

@@ -2,7 +2,7 @@
 
 Two standalone single-axis figures: ``pooled_pca_only`` (PC1 vs PC2) and
 ``pooled_umap_only`` (UMAP1 vs UMAP2). Both draw the pooled-across-channels
-embedding (no clustering), responders in blue over gray non-responders. The
+embedding (no clustering), responders in blue over gray weak responders. The
 responder mask comes from analysis_cache/<exp>/responders.pkl, matched on
 (channel, CellID); without that cache every point is one color.
 Label/title/suptitle text lives centrally in ``figures_spec.py``; the render
@@ -29,7 +29,7 @@ def _scatter(ax, xy, payload, spec, fill):
     """Shared embedding scatter (PCA or UMAP), one point per cell.
 
     With ``payload["responder_mask"]`` (one bool per row of ``xy``) the
-    responders are drawn in blue over the gray non-responders, matching the
+    responders are drawn in blue over the gray weak responders, matching the
     pair colors of the correlation-vs-distance panel.
     """
     P = PLOT_PARAMS
@@ -41,9 +41,9 @@ def _scatter(ax, xy, payload, spec, fill):
         ax.scatter(xy[:, 0], xy[:, 1], color=P["pca_scatter_color"],
                    alpha=P["scatter_alpha"], s=size, **style)
     else:
-        ax.scatter(xy[~mask, 0], xy[~mask, 1], color=PAIR_CLASS_COLORS["NN"],
+        ax.scatter(xy[~mask, 0], xy[~mask, 1], color=PAIR_CLASS_COLORS["WW"],
                    alpha=P["scatter_alpha"], s=size, zorder=1,
-                   label=legend_text(spec, "non_responders", fill), **style)
+                   label=legend_text(spec, "weak_responders", fill), **style)
         # Responders a bit larger so they stand out of the gray cloud
         ax.scatter(xy[mask, 0], xy[mask, 1], color=PAIR_CLASS_COLORS["RR"],
                    alpha=0.85, s=size * 2, zorder=2,

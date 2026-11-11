@@ -61,14 +61,14 @@ _add("dff_pooled_traces", FigureSpec(
 ))
 
 # Standalone only (no mosaic uses them). Experiments that set
-# "responder_trace_figures": every non-responder over every responder
+# "responder_trace_figures": every weak responder over every responder
 _add("responder_traces", FigureSpec(
     id="{ch}_responder_traces", analysis="dff", scope="channel",
     render=_dff.render_responder_traces, nrows=2,
     title="{group} (n = {n_cells} cells)",
     xlabel="Time (min)", ylabel="Fluorescence (ΔF/F₀)",
-    suptitle="{exp_name} / {ch} — ΔF/F₀ of every non-responder and responder",
-    legend={"nonresponders": "Non-responders", "responders": "Responders",
+    suptitle="{exp_name} / {ch} — ΔF/F₀ of every weak responder and responder",
+    legend={"weak_responders": "Weak responders", "responders": "Responders",
             "sem": "±1 s.e.m.", "mean": "Mean"},
 ))
 # Experiments that set "filter_dead_frames": one panel per chamber
@@ -90,7 +90,7 @@ _add("background_dead_frames", FigureSpec(
 # Clustering — PCA + UMAP  (plots/clustering.py)
 # =============================================================================
 _SUP_CLUSTERING = "{exp_name} / {ch_label} — PCA + UMAP (no clustering, n={n_cells})"
-_LEGEND_CLUSTERING = {"responders": "Responders", "non_responders": "Non-responders"}
+_LEGEND_CLUSTERING = {"responders": "Responders", "weak_responders": "Weak responders"}
 
 _add("pooled_pca_only", FigureSpec(
     id="pooled_pca_only", analysis="clustering", scope="experiment",
@@ -163,7 +163,7 @@ _add("corr_vs_dist_combined_pearson", FigureSpec(
     caveat=_CORR_CAVEAT,
 ))
 # Standalone only (no mosaic uses it). Experiments that set
-# "sliding_corr_window_minutes": all pairs, responders' pairs, non-responders'
+# "sliding_corr_window_minutes": all pairs, responders' pairs, weak responders'
 _add("sliding_corr", FigureSpec(
     id="{ch}_sliding_corr", analysis="correlation_distance", scope="channel",
     render=_corr.render_sliding_corr, nrows=3,
@@ -173,7 +173,7 @@ _add("sliding_corr", FigureSpec(
              "{window_min:g}-min window ({step_min:.3g}-min step, "
              "{frames_per_window} frames per window)",
     legend={"all": "All cells", "RR": "Responders only",
-            "NN": "Non-responders only",
+            "WW": "Weak responders only",
             "sem": "±1 s.e.m.", "mean": "Mean"},
 ))
 
@@ -191,9 +191,9 @@ _add("response_violin", FigureSpec(
 _add("response_violin_split", FigureSpec(
     id="pooled_response_violin_{metric}_dff_split", analysis="response_violins",
     scope="experiment", render=_violins.render_split_violin,
-    title="{exp_name} — pooled per-stimulus {metric}, non-responders vs responders ({title_core})",
+    title="{exp_name} — pooled per-stimulus {metric}, weak responders vs responders ({title_core})",
     xlabel="Stimulus onset (min)", ylabel="{y_label}",
-    legend={"nonresponders": "Non-responders", "responders": "Responders",
+    legend={"weak_responders": "Weak responders", "responders": "Responders",
             "median": "Median (responders)", "mean": "Mean (responders)"},
     figsize=(6.5, 4.5),
 ))

@@ -24,7 +24,7 @@ with open(os.path.join(BUNDLE, "index.json")) as _f:
     INDEX = json.load(_f)
 CHAMBERS = [e["chamber"] for e in INDEX["chambers"]]
 
-# Expected responders per chamber (ANALYSIS_VERSION 11)
+# Expected responders per chamber (ANALYSIS_VERSION 12)
 RESPONDERS = {
     "C2C12_A": 40, "C2C12_B": 130, "C2C12_C": 100, "PC3": 174,
     "NRK_A": 55, "NRK_B": 60, "NRK_C": 56, "NRK_D": 42,

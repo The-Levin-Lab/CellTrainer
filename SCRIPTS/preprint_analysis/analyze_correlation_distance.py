@@ -12,12 +12,12 @@ triangle VECTORS (not the NxN matrices):
                              ``PIXELS_PER_UM``)
   * ``pw_corr``            — upper-triangle Pearson r vector (full series or
                              train-averaged)
-  * ``pair_classes``       — {"RR","NN","RN"} 1-D bool masks aligned to the same
+  * ``pair_classes``       — {"RR","WW","RW"} 1-D bool masks aligned to the same
                              triu order (None when no responder threshold)
   * ``n_responders``       — responders among the channel's ``n_cells``
-  * ``mantel``             — {"RR": result|None, "NN": result|None} Mantel
+  * ``mantel``             — {"RR": result|None, "WW": result|None} Mantel
                              permutation tests (n_perm=999, rng_seed=42) over
-                             the responders' and the non-responders' pairs;
+                             the responders' and the weak responders' pairs;
                              None below 4 cells (or no responder threshold)
 
 Plus the pooled-across-channels replicate-level Mantel p-values per subset,
@@ -98,23 +98,23 @@ def _classify_pair_classes(responder_mask):
     """Return a dict of pair-class → 1-D boolean mask aligned to triu_indices(k=1).
 
     For ``n`` cells, the upper-triangle iu has ``n*(n-1)/2`` entries. Each
-    pair (i, j) is classified as RR (both True), NN (both False), or RN (mix).
+    pair (i, j) is classified as RR (both True), WW (both False), or RW (mix).
     """
     n = len(responder_mask)
     if n < 2:
-        return {"RR": np.array([], dtype=bool), "NN": np.array([], dtype=bool), "RN": np.array([], dtype=bool)}
+        return {"RR": np.array([], dtype=bool), "WW": np.array([], dtype=bool), "RW": np.array([], dtype=bool)}
     iu = np.triu_indices(n, k=1)
     a = responder_mask[iu[0]]
     b = responder_mask[iu[1]]
     return {
         "RR": a & b,
-        "NN": (~a) & (~b),
-        "RN": a ^ b,
+        "WW": (~a) & (~b),
+        "RW": a ^ b,
     }
 
 
 def _combined_mantel_pvalue(per_channel_pairs, key):
-    """Replicate-level Mantel result for one subset (``key`` = "RR" or "NN").
+    """Replicate-level Mantel result for one subset (``key`` = "RR" or "WW").
 
     Combines each channel's cell-level Mantel r for ``key`` via a one-sample
     t-test of the per-channel r against 0 — the biological-replicate test that
@@ -228,14 +228,14 @@ def _channel_correlations_and_mantel(ctx):
         axis=0,
     )
 
-    # One test over the responders' pairs, one over the non-responders';
+    # One test over the responders' pairs, one over the weak responders';
     # permuting cell labels makes the *cell* (not the pair) the unit of
     # exchangeability
     dist_sq = ctx["dist_sq"]
     row_mask = ctx["row_mask"]
-    mantel = {"RR": None, "NN": None}
+    mantel = {"RR": None, "WW": None}
     if row_mask is not None:
-        for key, cells in (("RR", row_mask), ("NN", ~row_mask)):
+        for key, cells in (("RR", row_mask), ("WW", ~row_mask)):
             if int(cells.sum()) < 4:
                 continue
             idx = np.where(cells)[0]
@@ -252,7 +252,7 @@ def _sliding_corr(state, exp_name, ch, cfg, responder_mask):
     The window is ``cfg["sliding_corr_window_minutes"]`` wide and steps by a
     ``SLIDING_STEP_DIV``-th of that; windows with fewer than
     ``MIN_FRAMES_FOR_CORR`` frames get NaN. For each pair set (``all``,
-    ``RR``, ``NN``): the mean and s.e.m. of r over its pairs, and the r of up
+    ``RR``, ``WW``): the mean and s.e.m. of r over its pairs, and the r of up
     to ``SLIDING_MAX_DRAWN_PAIRS`` randomly drawn pairs for drawing.
     """
     # Rows follow the corrected-lum CellID order of the responder masks
@@ -268,9 +268,9 @@ def _sliding_corr(state, exp_name, ch, cfg, responder_mask):
         responder_mask = np.zeros(mat.shape[0], dtype=bool)
     a, b = responder_mask[iu[0]], responder_mask[iu[1]]
     cells = {"all": mat.shape[0], "RR": int(responder_mask.sum()),
-             "NN": int((~responder_mask).sum())}
+             "WW": int((~responder_mask).sum())}
     pair_idx = {"all": np.arange(iu[0].size), "RR": np.flatnonzero(a & b),
-                "NN": np.flatnonzero(~a & ~b)}
+                "WW": np.flatnonzero(~a & ~b)}
     rng = np.random.default_rng(SLIDING_RNG_SEED)
     drawn = {
         key: (idx if idx.size <= SLIDING_MAX_DRAWN_PAIRS else
@@ -370,7 +370,7 @@ def analyze(experiments, state):
         # Pooled-across-channels replicate-level p-values
         combined = {
             "p_rr": _combined_mantel_pvalue(per_channel_pairs, "RR"),
-            "p_nn": _combined_mantel_pvalue(per_channel_pairs, "NN"),
+            "p_ww": _combined_mantel_pvalue(per_channel_pairs, "WW"),
         }
 
         n_channels = len(channels)

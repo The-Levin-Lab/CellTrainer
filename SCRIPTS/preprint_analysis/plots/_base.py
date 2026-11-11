@@ -71,12 +71,12 @@ def draw_stim_spans(ax, spans, label, color, alpha=0.18):
 
 
 # (thin-line color, mean-line color) of a cell subset in the stacked trace and
-# sliding-correlation figures: non-responders gray, responders blue, as in the
+# sliding-correlation figures: weak responders gray, responders blue, as in the
 # split violin
 SUBSET_LINE_COLORS = {
     "all": (PLOT_PARAMS["cell_color"], PLOT_PARAMS["mean_color"]),
     "responders": (PLOT_PARAMS["split_resp_dot"], PLOT_PARAMS["split_mean_color"]),
-    "nonresponders": (PLOT_PARAMS["split_nonresp_dot"], PLOT_PARAMS["mean_color"]),
+    "weak_responders": (PLOT_PARAMS["split_weak_resp_dot"], PLOT_PARAMS["mean_color"]),
 }
 
 

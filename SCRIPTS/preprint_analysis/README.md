@@ -25,7 +25,7 @@ run_aggregate_plots.sh   ──▶ make_figures.py ─▶ <OUT_ROOT>/<exp>/*.png
    standalone PNGs plus the named mosaics. The standalone PNGs are the mosaic
    panels (for PC-3, the same set as C2C12, minus the train-dynamics panels
    that need ≥ 2 wells); NRK, which sets `exploratory_figures` in
-   `common/config.py`, also gets its responder / non-responder trace stacks
+   `common/config.py`, also gets its responder / weak responder trace stacks
    and pooled traces. A few opt-in figures no mosaic uses are listed under
    "Standalone figures outside the mosaics" below. The analyses likewise
    compute only what these figures show. A mosaic that is a preprint figure
@@ -111,12 +111,12 @@ other standalone PNGs in `results/<exp>/`:
   `plots/dff.py`): each chamber's sampled background per frame, dead frames
   circled, over the detection rule's rolling median when there is one.
 - `<channel>_responder_traces.png` (`responder_trace_figures`; same files):
-  non-responder and responder dF/F₀ traces under the group mean ± 1 s.e.m.,
+  weak responder and responder dF/F₀ traces under the group mean ± 1 s.e.m.,
   on a shared percentile-clipped y-range.
 - `<channel>_sliding_corr.png` (`sliding_corr_window_minutes`;
   `analyze_correlation_distance.py`, `plots/correlation_distance.py`):
   pairwise Pearson r in a sliding time window for all, responder and
-  non-responder pairs. Thin lines are a seeded random draw of pairs; the mean
+  weak responder pairs. Thin lines are a seeded random draw of pairs; the mean
   and ± 1 s.e.m. band use every pair.
 
 Each stacks several panels in one PNG (`nrows` in its `FigureSpec`), so its
@@ -174,16 +174,16 @@ dF/F₀ time series (for C2C12, the thinned recording) in every experiment,
 preprint v2 Figure 6A included. An experiment that sets `corr_train_windows`
 instead correlates within each train separately and averages the per-train r,
 leaving out the rest periods; none sets it now. The figures set the
-responders' pairs against the non-responders' pairs (pairs of one responder
-and one non-responder are not drawn): each subset gets its own fit line and
+responders' pairs against the weak responders' pairs (pairs of one responder
+and one weak responder are not drawn): each subset gets its own fit line and
 its own Mantel test per chamber, and a subset with fewer than 4 cells in a
 chamber (NRK chambers C and D) is left untested.
 
 `analyze_response_violins.py` pools the per-pulse response heights of every
 DMSO experiment twice, responders (`pooled_response_violin_height_dff_responders`)
-and non-responders (`pooled_response_violin_height_dff_nonresponders`);
+and weak responders (`pooled_response_violin_height_dff_weak_responders`);
 `pooled_response_violin_height_dff_split` sets the two against each other
-(non-responders gray on the left, responders blue on the right, each with its
+(weak responders gray on the left, responders blue on the right, each with its
 cells as dots, the responders' median + mean on their half, stimuli grouped
 into trains as in the train-dynamics figures).
 Preprint v2 Figure 6C is the split violin, spanning the figure's full bottom
@@ -209,12 +209,12 @@ Fig 6c log axis, Fig 6c median heights per train, chamber means per train,
 shares of cells returning to baseline). Chambers are named as in the figures
 (C2C12 A–C; the single PC-3 chamber is "single chamber"). The
 correlation-vs-distance legends give each line's p and its Holm-adjusted p
-(the panel's two tests, responders and non-responders), titled with the test:
+(the panel's two tests, responders and weak responders), titled with the test:
 the Mantel test per chamber (Fig 10), or the replicate-level t-test of the
 per-chamber Mantel r (Fig 6a). A panel with only one test (NRK chambers C and
 D) gives the raw p alone. The table also Holm-adjusts the per-chamber C2C12
 Mantel tests behind Fig 6a the same way, each chamber's responder and
-non-responder tests together. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
+weak responder tests together. The subset mosaics `c2c12_pulse_profiles` and `c2c12_within_train_curves` are still
 defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
 `run_aggregate_plots.sh`.
 
@@ -235,10 +235,12 @@ defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
   (responders-only response violin) does the same for version-5 caches.
   Version 8 (pooled traces and PCA match chambers by time; UMAP embedding
   back in `clustering.pkl`) does the same for version-7 caches. Version 10
-  (non-responders in place of all cells: the correlation-vs-distance Mantel
+  (weak responders in place of all cells: the correlation-vs-distance Mantel
   tests and the response violins) does the same for version-9 caches.
   Version 11 (C2C12 flash frames interpolated before any analysis) does the
-  same for version-10 caches.
+  same for version-10 caches. Version 12 (cache keys renamed with the
+  "weak responders" wording: `NN`/`RN` → `WW`/`RW`, `*_nonresponders` →
+  `*_weak_responders`; no value changes) does the same for version-11 caches.
 - Random draws (the responder pseudo-stimulus null, permutation nulls) are
   seeded per experiment, so an analysis gives the same numbers whether
   experiments run in one process (`load_supplement.py`) or one per process

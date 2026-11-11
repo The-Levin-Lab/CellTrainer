@@ -9,7 +9,7 @@ Pairwise Pearson r vs. distance, as STANDALONE single-axis figures:
     ``corr_vs_dist_combined_pearson``
 
 
-Each panel draws the responders' pairs (blue) and the non-responders' pairs
+Each panel draws the responders' pairs (blue) and the weak responders' pairs
 (gray), each with a descriptive least-squares fit line (``scipy.linregress``)
 recomputed here from the cached ``pw_dist`` / ``pw_corr``; mixed pairs are not
 drawn. Test p-values come from the cache; this layer only Holm-adjusts each
@@ -42,24 +42,24 @@ from plots._base import (
 NAME = "correlation_distance"
 
 # Sliding-correlation panels, top to bottom: (cached pair set, line colors)
-SLIDING_PANELS = (("all", "all"), ("RR", "responders"), ("NN", "nonresponders"))
+SLIDING_PANELS = (("all", "all"), ("RR", "responders"), ("WW", "weak_responders"))
 
 PAIR_CLASS_COLORS = {
     "RR": PLOT_PARAMS["rr_color"],   # blue — both responders
-    "NN": "#7f7f7f",                 # gray — both non-responders
+    "WW": "#7f7f7f",                 # gray — both weak responders
 }
 # Fit lines: the gray cloud takes a black line
 PAIR_FIT_COLORS = {
     "RR": PLOT_PARAMS["rr_color"],
-    "NN": PLOT_PARAMS["corr_fit_color"],
+    "WW": PLOT_PARAMS["corr_fit_color"],
 }
 PAIR_CLASS_LABEL = {
     "RR": "Responders",
-    "NN": "Non-responders",
+    "WW": "Weak responders",
 }
 # Scatter alpha of each cloud; a cloud of fewer than SPARSE_PAIRS pairs is
 # drawn darker and larger so it reads over the other
-PAIR_CLASS_ALPHA = {"RR": 0.30, "NN": 0.20}
+PAIR_CLASS_ALPHA = {"RR": 0.30, "WW": 0.20}
 SPARSE_PAIRS = 500
 SPARSE_ALPHA = 0.6
 SPARSE_SIZE = 5
@@ -94,12 +94,12 @@ def _untested_label(base, n_cells):
     return f"{base}: {n_cells} cell{'' if n_cells == 1 else 's'}, too few to test"
 
 
-def _holm_pair(stat_rr, stat_nn):
-    """Holm-adjusted p of a panel's two tests (responders, non-responders), one
+def _holm_pair(stat_rr, stat_ww):
+    """Holm-adjusted p of a panel's two tests (responders, weak responders), one
     family. With fewer than two tests (None or NaN p) nothing is adjusted and
     both come back NaN."""
     p = np.array([np.nan if s is None else s.get("p_value", np.nan)
-                  for s in (stat_rr, stat_nn)], dtype=float)
+                  for s in (stat_rr, stat_ww)], dtype=float)
     if np.isfinite(p).sum() < 2:
         return np.nan, np.nan
     return tuple(float(a) for a in holm_correction(p))
@@ -197,9 +197,9 @@ def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
 def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
                           tests=None, n_cells=None):
     """Scatter pairwise (distance, correlation) of the responders' pairs (blue)
-    and the non-responders' pairs (gray), each with its fit line.
+    and the weak responders' pairs (gray), each with its fit line.
 
-    ``tests`` maps "RR" / "NN" to ``(stat, p_adj)``; ``stat`` None means
+    ``tests`` maps "RR" / "WW" to ``(stat, p_adj)``; ``stat`` None means
     untested (points only, legend entry from ``n_cells``). Without pair
     classes one fit runs over every pair. Returns True if anything was drawn.
     """
@@ -212,7 +212,7 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
         )
     tests = tests or {}
     n_cells = n_cells or {}
-    masks = {k: np.asarray(pair_classes[k], dtype=bool) for k in ("RR", "NN")}
+    masks = {k: np.asarray(pair_classes[k], dtype=bool) for k in ("RR", "WW")}
     valid = ~np.isnan(pw_dist) & ~np.isnan(pw_corr)
     drew_any = False
     # Clouds, the larger first so the smaller stays visible on top; points the
@@ -230,7 +230,7 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
             )
             drew_any = True
     # Fit lines over the clouds, the responders' on top with a white halo
-    for key in ("RR", "NN"):
+    for key in ("RR", "WW"):
         stat, p_adj = tests.get(key, (None, None))
         if stat is None:
             ax.plot([], [], linestyle="none", marker="o", markersize=3,
@@ -257,9 +257,9 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
     """One per-chamber panel: pairwise Pearson r vs distance.
 
     ``payload`` carries this channel's cached ``pw_dist`` / ``pw_corr``,
-    ``pair_classes``, the Mantel results ``mantel_rr`` / ``mantel_nn`` with
-    their Holm-adjusted ``p_rr_holm`` / ``p_nn_holm``, and the cell counts
-    ``n_responders`` / ``n_nonresponders``.
+    ``pair_classes``, the Mantel results ``mantel_rr`` / ``mantel_ww`` with
+    their Holm-adjusted ``p_rr_holm`` / ``p_ww_holm``, and the cell counts
+    ``n_responders`` / ``n_weak_responders``.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
@@ -269,7 +269,7 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
 
     # Cached per-cell Mantel results → the legend's p-values
     stats = {}
-    for key in ("RR", "NN"):
+    for key in ("RR", "WW"):
         m = payload.get(f"mantel_{key.lower()}")
         stats[key] = ({"p_value": m.get("p_value")}
                       if (m and not m.get("insufficient")) else None)
@@ -278,9 +278,9 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
         ax, pw_dist, pw_corr,
         pair_classes=payload.get("pair_classes"),
         tests={"RR": (stats["RR"], payload.get("p_rr_holm")),
-               "NN": (stats["NN"], payload.get("p_nn_holm"))},
+               "WW": (stats["WW"], payload.get("p_ww_holm"))},
         n_cells={"RR": payload.get("n_responders"),
-                 "NN": payload.get("n_nonresponders")},
+                 "WW": payload.get("n_weak_responders")},
     )
     tested = any(s is not None and np.isfinite(s["p_value"]) for s in stats.values())
 
@@ -300,17 +300,17 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
     """One pooled panel: pairwise Pearson r vs distance, all channels combined.
 
     ``payload`` carries the concatenated ``pw_dist`` / ``pw_corr`` /
-    ``pair_classes``, the replicate-level t-tests ``p_rr`` / ``p_nn``
+    ``pair_classes``, the replicate-level t-tests ``p_rr`` / ``p_ww``
     (per-channel Mantel r vs 0) and their Holm-adjusted ``p_rr_holm`` /
-    ``p_nn_holm``.
+    ``p_ww_holm``.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
 
     p_rr = payload.get("p_rr")
-    p_nn = payload.get("p_nn")
+    p_ww = payload.get("p_ww")
     tested = any(s is not None and np.isfinite(s.get("p_value", np.nan))
-                 for s in (p_rr, p_nn))
+                 for s in (p_rr, p_ww))
 
     _scatter_corr_vs_dist(
         ax,
@@ -318,7 +318,7 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
         np.asarray(payload["pw_corr"], dtype=float),
         pair_classes=payload.get("pair_classes"),
         tests={"RR": (p_rr, payload.get("p_rr_holm")),
-               "NN": (p_nn, payload.get("p_nn_holm"))},
+               "WW": (p_ww, payload.get("p_ww_holm"))},
     )
 
     ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
@@ -333,7 +333,7 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
 
 
 def render_sliding_corr(axes, payload, spec, *, fill):
-    """Stacked panels (all, RR, NN pairs): sliding-window Pearson r at each
+    """Stacked panels (all, RR, WW pairs): sliding-window Pearson r at each
     window center. Thin lines are the cached random draw of pairs; the mean
     and ±1 s.e.m. band use every pair."""
     P = PLOT_PARAMS
@@ -398,7 +398,7 @@ def iter_figures(blob, exp_name):
         # The panel's two Mantel tests, Holm-adjusted as one family
         tested = {k: (m if m and not m.get("insufficient") else None)
                   for k, m in mantel.items()}
-        p_rr_holm, p_nn_holm = _holm_pair(tested["RR"], tested["NN"])
+        p_rr_holm, p_ww_holm = _holm_pair(tested["RR"], tested["WW"])
         n_resp = entry.get("n_responders")
         yield (
             "corr_vs_dist_channel_pearson",
@@ -407,11 +407,11 @@ def iter_figures(blob, exp_name):
                 "pw_corr": entry["pw_corr"],
                 "pair_classes": entry.get("pair_classes"),
                 "mantel_rr": mantel["RR"],
-                "mantel_nn": mantel["NN"],
+                "mantel_ww": mantel["WW"],
                 "p_rr_holm": p_rr_holm,
-                "p_nn_holm": p_nn_holm,
+                "p_ww_holm": p_ww_holm,
                 "n_responders": n_resp,
-                "n_nonresponders": None if n_resp is None else entry["n_cells"] - n_resp,
+                "n_weak_responders": None if n_resp is None else entry["n_cells"] - n_resp,
             },
             {
                 "exp_name": exp_name,
@@ -429,7 +429,7 @@ def iter_figures(blob, exp_name):
     if not ok or chambers:
         return
     all_dist, all_corr = [], []
-    all_classes = {"RR": [], "NN": [], "RN": []}
+    all_classes = {"RR": [], "WW": [], "RW": []}
     for e in ok:
         all_dist.append(np.asarray(e["pw_dist"], dtype=float))
         all_corr.append(np.asarray(e["pw_corr"], dtype=float))
@@ -444,7 +444,7 @@ def iter_figures(blob, exp_name):
     )
     cm = data["combined"]
     # The panel's two replicate-level tests, Holm-adjusted as one family
-    p_rr_holm, p_nn_holm = _holm_pair(cm["p_rr"], cm["p_nn"])
+    p_rr_holm, p_ww_holm = _holm_pair(cm["p_rr"], cm["p_ww"])
     yield (
         "corr_vs_dist_combined_pearson",
         {
@@ -452,9 +452,9 @@ def iter_figures(blob, exp_name):
             "pw_corr": np.concatenate(all_corr),
             "pair_classes": merged_classes,
             "p_rr": cm["p_rr"],
-            "p_nn": cm["p_nn"],
+            "p_ww": cm["p_ww"],
             "p_rr_holm": p_rr_holm,
-            "p_nn_holm": p_nn_holm,
+            "p_ww_holm": p_ww_holm,
         },
         {
             "exp_name": exp_name,

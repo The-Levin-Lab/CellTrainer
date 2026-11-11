@@ -48,7 +48,7 @@ NRK = "nrk_acid_13APR26"
 SINGLE_CHAMBER = "single chamber"
 
 # Pair subsets of the correlation-vs-distance panels -> row label
-PAIR_SUBSETS = (("Responders", "RR"), ("Non-responders", "NN"))
+PAIR_SUBSETS = (("Responders", "RR"), ("Weak responders", "WW"))
 
 # Fig 7 measure (cache key) -> row label
 MEASURE_LABELS = {
@@ -64,12 +64,12 @@ MEASURE_LABELS = {
 COUNT_FIGS = {
     C2C12: {"All cells": "Figs. 5b, 6b, 8b",
             "Responders": "Figs. 5c, 6a, 6b, 6c, 7, 8b, 8d",
-            "Non-responders": "Figs. 6a, 6b, 6c"},
+            "Weak responders": "Figs. 6a, 6b, 6c"},
     PC3: {"All cells": "Fig. 8c",
           "Responders": "Figs. 8c, 8e"},
     NRK: {"All cells": "Figs. 10a, 10c, 10e, 10g",
           "Responders": "Figs. 10b, 10d, 10f, 10h",
-          "Non-responders": "Figs. 10b, 10d, 10f, 10h"},
+          "Weak responders": "Figs. 10b, 10d, 10f, 10h"},
 }
 
 
@@ -162,7 +162,7 @@ def _mosaic_cell(mosaic, spec_key):
 
 
 def count_rows():
-    """Cells analyzed, responders and non-responders per chamber."""
+    """Cells analyzed, responders and weak responders per chamber."""
     rows = []
     for exp, figs in COUNT_FIGS.items():
         by_channel = load_analysis_cache(exp, "responders")["data"]["masks"]
@@ -170,7 +170,7 @@ def count_rows():
         chambers = _channel_chambers(list(by_channel))
         counts = {"All cells": [m.size for m in masks],
                   "Responders": [int(m.sum()) for m in masks],
-                  "Non-responders": [int((~m).sum()) for m in masks]}
+                  "Weak responders": [int((~m).sum()) for m in masks]}
         for cells, fig in figs.items():
             v = counts[cells]
             rows.append({
@@ -262,7 +262,7 @@ def fig6a_rows():
         ps.append(p)
     adj = holm_correction(ps)
     # The legend's Holm p is the same adjustment
-    assert np.allclose(adj, [payload["p_rr_holm"], payload["p_nn_holm"]]), adj
+    assert np.allclose(adj, [payload["p_rr_holm"], payload["p_ww_holm"]]), adj
     for row, a in zip(rows, adj):
         row.update({"Holm family size": len(ps), "p (Holm-adjusted)": _g(a)})
     per_chamber = _corr_rows(mosaic, "corr_vs_dist_combined_pearson")
@@ -292,7 +292,7 @@ def fig6bc_rows():
     mkey, payload, _ = _mosaic_cell(mosaic, "response_violin_split")
     fig = _fig_label(mosaic, mkey)
     for cells, key in (("Responders", "violin_data_responders"),
-                       ("Non-responders", "violin_data_nonresponders")):
+                       ("Weak responders", "violin_data_weak_responders")):
         v = np.concatenate(payload[key])
         base = {"Figure": fig, "Experiment": C2C12, "Cells": cells,
                 "Comparison": f"Of the n cell × stimulus peak heights ({len(payload[key])} stimuli)",

@@ -1,11 +1,11 @@
 """Render functions for the response-violin figure (reads analysis_cache/<exp>/response_violins.pkl).
 
 Two standalone single-axis figures, ``pooled_response_violin_height_dff_responders``
-and ``pooled_response_violin_height_dff_nonresponders``: an asymmetric
+and ``pooled_response_violin_height_dff_weak_responders``: an asymmetric
 half-violin + notched boxplot + jittered (gray) scatter + mean markers of the
 per-stimulus response height. A third,
 ``pooled_response_violin_height_dff_split`` (``render_split_violin``), puts
-the non-responders' half-violin (gray, left) against the responders' (blue,
+the weak responders' half-violin (gray, left) against the responders' (blue,
 right), each with its cells as dots, plus the responders' median and mean,
 grouped into trains on a log y-axis.
 
@@ -175,11 +175,11 @@ def _draw_half_violins(ax, data, positions, *, side, face, edge, label,
 
 
 def render_split_violin(ax, payload, spec, *, fill):
-    """Split violin per stimulus: non-responders left (gray), responders
+    """Split violin per stimulus: weak responders left (gray), responders
     right, each half with its cells as jittered dots, and on the responders'
     half their median (black tick) and mean (diamond, joined within each train).
 
-    ``payload`` supplies ``violin_data_nonresponders`` and
+    ``payload`` supplies ``violin_data_weak_responders`` and
     ``violin_data_responders`` (ragged lists of 1-D arrays) and the per-stim
     ``x_labels``. With
     ``payload["n_per_train"]`` the stimuli are grouped into trains, with the
@@ -192,10 +192,10 @@ def render_split_violin(ax, payload, spec, *, fill):
     P = PLOT_PARAMS
     clean_axes(ax)
 
-    nonresp_data = payload["violin_data_nonresponders"]
+    weak_resp_data = payload["violin_data_weak_responders"]
     resp_data = payload["violin_data_responders"]
     x_label = payload["x_labels"]
-    n_cat = len(nonresp_data)
+    n_cat = len(weak_resp_data)
     log_y = payload.get("log_y", False)
     k = payload.get("n_per_train")
     grouped = bool(k) and n_cat > k and n_cat % k == 0
@@ -205,23 +205,23 @@ def render_split_violin(ax, payload, spec, *, fill):
         v = np.asarray(v)
         return v[v > 0] if log_y else v
 
-    nonresp_idx = [i for i, v in enumerate(nonresp_data) if len(_shown(v)) > 0]
+    weak_resp_idx = [i for i, v in enumerate(weak_resp_data) if len(_shown(v)) > 0]
     resp_idx = [i for i, v in enumerate(resp_data) if len(_shown(v)) > 0]
-    if not nonresp_idx and not resp_idx:
+    if not weak_resp_idx and not resp_idx:
         return
 
     rng = np.random.default_rng(42)
-    if nonresp_idx:
+    if weak_resp_idx:
         _draw_half_violins(
-            ax, [_shown(nonresp_data[i]) for i in nonresp_idx], xs[nonresp_idx],
-            side="left", face=P["split_nonresp_violin"], edge="none", alpha=1.0,
-            label=legend_text(spec, "nonresponders", fill), log_y=log_y,
+            ax, [_shown(weak_resp_data[i]) for i in weak_resp_idx], xs[weak_resp_idx],
+            side="left", face=P["split_weak_resp_violin"], edge="none", alpha=1.0,
+            label=legend_text(spec, "weak_responders", fill), log_y=log_y,
         )
-    for i in nonresp_idx:
-        vd = _shown(nonresp_data[i])
+    for i in weak_resp_idx:
+        vd = _shown(weak_resp_data[i])
         ax.scatter(
             xs[i] - rng.uniform(*_SPLIT_SCATTER_X, size=len(vd)), vd,
-            color=P["split_nonresp_dot"], alpha=P["superplot_dot_alpha"],
+            color=P["split_weak_resp_dot"], alpha=P["superplot_dot_alpha"],
             s=_SPLIT_SCATTER_SIZE, zorder=2.5, linewidths=0, rasterized=True,
         )
     if resp_idx:
@@ -265,7 +265,7 @@ def render_split_violin(ax, payload, spec, *, fill):
         # stale; set the range from the data, with headroom for the train
         # labels and the legend
         y_max = max(_shown(data[i]).max() for data, idx in
-                    ((nonresp_data, nonresp_idx), (resp_data, resp_idx))
+                    ((weak_resp_data, weak_resp_idx), (resp_data, resp_idx))
                     for i in idx)
         ax.set_yscale("log")
         ax.set_ylim(_SPLIT_LOG_YMIN, y_max * _SPLIT_LOG_HEADROOM)
@@ -406,7 +406,7 @@ def draw_train_bracket(ax, train_x, train_p, *, star_top=-np.inf):
 
 def iter_figures(blob, exp_name):
     """Yield ``(spec_key, payload, fill)`` for the response-height violins:
-    responders, non-responders, and the non-responders / responders split."""
+    responders, weak responders, and the weak responders / responders split."""
     bundle = blob["data"]
     base_fill = {
         "exp_name": exp_name,
@@ -416,13 +416,13 @@ def iter_figures(blob, exp_name):
         "n_channels": bundle["n_channels"],
         "n_total_responders": bundle["n_total_responders"],
     }
-    for suffix in ("_responders", "_nonresponders"):
+    for suffix in ("_responders", "_weak_responders"):
         fill = dict(base_fill, subset_suffix=suffix,
                     title_core=bundle[f"title_core{suffix}"])
         payload = {"violin_data": bundle[f"violin_data{suffix}"],
                    "x_labels": bundle["x_labels"]}
         yield ("response_violin", payload, fill)
-    payload = {"violin_data_nonresponders": bundle["violin_data_nonresponders"],
+    payload = {"violin_data_weak_responders": bundle["violin_data_weak_responders"],
                "violin_data_responders": bundle["violin_data_responders"],
                "x_labels": bundle["x_labels"],
                "n_per_train": LEARNING_STIMS_PER_TRAIN,

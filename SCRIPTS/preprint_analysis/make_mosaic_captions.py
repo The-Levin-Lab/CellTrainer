@@ -117,7 +117,7 @@ def _facts_pca(payload, fill, spec):
     else:
         coloring = (
             f"blue = responders ({fill['n_responders']}), gray = "
-            f"non-responders ({fill['n_cells'] - fill['n_responders']}). "
+            f"weak responders ({fill['n_cells'] - fill['n_responders']}). "
             "The PCA is fitted to all cells; responder status only sets the "
             "color (no clustering applied).")
     facts = [
@@ -176,19 +176,19 @@ def _ttest_mantel_line(stat, p_adj):
 # Pair subsets of the correlation-vs-distance panels: key, caption label,
 # legend color, payload key of the cell count
 _CORR_SUBSETS = (("RR", "Responders", "blue line", "n_responders"),
-                 ("NN", "Non-responders", "black line", "n_nonresponders"))
+                 ("WW", "Weak responders", "black line", "n_weak_responders"))
 
 
 def _corr_pairs_facts(d, c, pc):
     """Caption lines on which pairs the scatter shows (and which it leaves out)."""
-    n = {k: _n_valid(pc[k], d, c) for k in ("RR", "NN", "RN")}
+    n = {k: _n_valid(pc[k], d, c) for k in ("RR", "WW", "RW")}
     sparse = [f"{label} points are drawn larger and darker (fewer than "
-              f"{SPARSE_PAIRS} pairs)." for k, label in (("RR", "Blue"), ("NN", "Gray"))
+              f"{SPARSE_PAIRS} pairs)." for k, label in (("RR", "Blue"), ("WW", "Gray"))
               if 0 < n[k] < SPARSE_PAIRS]
     return [
         f"Blue points = responder pairs ({n['RR']:,}); gray points = "
-        f"non-responder pairs ({n['NN']:,}); the smaller cloud is drawn on "
-        f"top. Mixed pairs (one responder, one non-responder; {n['RN']:,}) "
+        f"weak responder pairs ({n['WW']:,}); the smaller cloud is drawn on "
+        f"top. Mixed pairs (one responder, one weak responder; {n['RW']:,}) "
         "are not drawn.",
         *sparse,
         "Shaded band around each fit line = ±1 standard error of the fitted "
@@ -205,14 +205,14 @@ def _untested_fact(label, n_cells):
 
 
 def _facts_corr_channel(payload, fill, spec):
-    """NRK per-chamber Pearson r vs distance, responders vs non-responders."""
+    """NRK per-chamber Pearson r vs distance, responders vs weak responders."""
     d, c = payload["pw_dist"], payload["pw_corr"]
     pc = payload.get("pair_classes") or {}
     facts = [
         f"Pairwise Pearson r vs. distance, chamber {fill['chamber']} "
         f"({fill['ch']}); {fill['n_cells']} cells "
         f"({payload['n_responders']} responders, "
-        f"{payload['n_nonresponders']} non-responders).",
+        f"{payload['n_weak_responders']} weak responders).",
         "Each point = one cell pair; correlation over "
         f"{fill['window_label']}.",
     ]
@@ -244,7 +244,7 @@ def _facts_corr_channel(payload, fill, spec):
 
 
 def _facts_corr_combined(payload, fill, spec):
-    """c2c12 pooled Pearson r vs distance, responders vs non-responders."""
+    """c2c12 pooled Pearson r vs distance, responders vs weak responders."""
     d, c = payload["pw_dist"], payload["pw_corr"]
     pc = payload.get("pair_classes") or {}
     facts = [
@@ -262,7 +262,7 @@ def _facts_corr_combined(payload, fill, spec):
     facts.append(
         "Legend p = two-sided one-sample t-test of the per-chamber Mantel r "
         "against 0; Holm p = that p Holm-adjusted across the panel's 2 tests "
-        "(responders, non-responders). Per-chamber Mantel p are in the "
+        "(responders, weak responders). Per-chamber Mantel p are in the "
         "statistics table.")
     facts += _corr_pairs_facts(d, c, pc)
     return "Pearson r vs distance (pooled)", facts
@@ -279,7 +279,7 @@ def _facts_violin(payload, fill, spec):
     pooled = (f"{fill['n_total_responders']} responders (of "
               f"{fill['n_total_cells']} cells)" if responders_only
               else f"{fill['n_total_cells'] - fill['n_total_responders']} "
-                   f"non-responders (of {fill['n_total_cells']} cells)")
+                   f"weak responders (of {fill['n_total_cells']} cells)")
     facts = [
         f"Per-stimulus distribution of {fill['metric']} "
         f"({fill['y_label'].strip()}); {pooled} pooled "
@@ -291,9 +291,9 @@ def _facts_violin(payload, fill, spec):
     ]
     if responders_only:
         facts.append("Gray points = individual responder cells; "
-                     "non-responders are excluded.")
+                     "weak responders are excluded.")
     else:
-        facts.append("Gray points = individual non-responder cells; "
+        facts.append("Gray points = individual weak responder cells; "
                      "responders are excluded.")
     facts.append(
         "Half-violin = kernel density; notched box = median + IQR; "
@@ -303,7 +303,7 @@ def _facts_violin(payload, fill, spec):
 
 def _facts_violin_split(payload, fill, spec):
     onsets = ", ".join(str(x) for x in payload["x_labels"])
-    n_nonresp = sorted({len(v) for v in payload["violin_data_nonresponders"]})
+    n_weak_resp = sorted({len(v) for v in payload["violin_data_weak_responders"]})
     n_resp = sorted({len(v) for v in payload["violin_data_responders"]})
     facts = [
         f"Per-stimulus distribution of {fill['metric']} "
@@ -313,32 +313,32 @@ def _facts_violin_split(payload, fill, spec):
         f"{len(payload['violin_data_responders'])} stimuli, onsets (min): {onsets}"
         + (f"; grouped into trains of {payload['n_per_train']}, rests shaded."
            if payload.get("n_per_train") else "."),
-        "Left half-violin (gray) = non-responders "
-        f"({', '.join(map(str, n_nonresp))} per stimulus); right half-violin "
+        "Left half-violin (gray) = weak responders "
+        f"({', '.join(map(str, n_weak_resp))} per stimulus); right half-violin "
         f"(blue) = responders ({', '.join(map(str, n_resp))} per stimulus; "
         f"{fill['n_total_responders']} of {fill['n_total_cells']} cells "
         "responded).",
         "Each half-violin = kernel density, scaled to the same maximum "
         "width; the halves show shape, not cell count.",
         "Dots = single cells, jittered within their half (gray: "
-        "non-responders; blue: responders).",
+        "weak responders; blue: responders).",
         "On the responders' half: black tick = median; navy diamond = mean, "
         "joined within each train.",
     ]
     if payload.get("log_y"):
         resp_v = np.concatenate(payload["violin_data_responders"])
-        nonresp_v = np.concatenate(payload["violin_data_nonresponders"])
-        both = np.concatenate([resp_v, nonresp_v])
+        weak_resp_v = np.concatenate(payload["violin_data_weak_responders"])
+        both = np.concatenate([resp_v, weak_resp_v])
         n_hidden = int(((both > 0) & (both < _SPLIT_LOG_YMIN)).sum())
         facts.append(
             "Log y-axis; violin densities estimated on log10(height). "
             f"Heights ≤ 0 cannot be shown: {int((resp_v <= 0).sum())} of "
-            f"{resp_v.size:,} responder and {int((nonresp_v <= 0).sum())} of "
-            f"{nonresp_v.size:,} non-responder cell×stimulus values are left "
+            f"{resp_v.size:,} responder and {int((weak_resp_v <= 0).sum())} of "
+            f"{weak_resp_v.size:,} weak responder cell×stimulus values are left "
             "out of the violins, points, median and mean."
             + (f" Axis starts at {_SPLIT_LOG_YMIN:g}, hiding {n_hidden} further positive "
                "value(s)." if n_hidden else ""))
-    return "Per-stimulus response violins, non-responders vs responders", facts
+    return "Per-stimulus response violins, weak responders vs responders", facts
 
 
 def _bracket_lead(p):
@@ -608,7 +608,7 @@ OVERVIEWS = {
         "panel a (schematic) is not generated here."),
     "c2c12_corr_pca_responses": (
         "C2C12 overview: pooled correlation-vs-distance and PCA on the top "
-        "row; the single-cell response violins (non-responders vs responders) "
+        "row; the single-cell response violins (weak responders vs responders) "
         "across the full bottom row."),
     "dmso_responder_overview": (
         "Cross-experiment DMSO responder overview: one cell line per row — "
@@ -626,7 +626,7 @@ OVERVIEWS = {
     "nrk_chambers_dff_corr": (
         "NRK per-chamber ΔF/F₀ + correlation-vs-distance, one chamber per "
         "row: the chamber's ΔF/F₀ trace stack (left) beside its pairwise "
-        "Pearson-r vs distance scatter of responder vs non-responder pairs "
+        "Pearson-r vs distance scatter of responder vs weak responder pairs "
         "(right). Rows: channel 1 chambers A, C "
         "then channel 2 chambers B, D. No shared y-scale."),
     "c2c12_train_dynamics": (

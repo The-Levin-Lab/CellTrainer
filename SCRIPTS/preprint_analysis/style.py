@@ -90,9 +90,9 @@ PLOT_PARAMS = {
     "violin_edge": "#3782d3",
     "violin_face_all": "#cccccc",     # split violin, all-cells half
     "violin_edge_all": "#777777",
-    # Split violin (non-responders | responders), in the train-dynamics palette
-    "split_nonresp_violin": "#e6e6e6",
-    "split_nonresp_dot": "#8c8c8c",
+    # Split violin (weak responders | responders), in the train-dynamics palette
+    "split_weak_resp_violin": "#e6e6e6",
+    "split_weak_resp_dot": "#8c8c8c",
     "split_resp_violin": "#c6dbef",
     "split_resp_dot": "#4292c6",
     "split_mean_color": "#08306b",
@@ -147,7 +147,7 @@ PLOT_PARAMS = {
     "stack_extra_height": 0.4,        # plus the suptitle
     "mean_halo_lw": 2.4,              # white halo added to a mean line's width
     "band_alpha": 0.25,               # s.e.m. band under a mean line
-    # Non-responder / responder trace stack: shared y-range = these
+    # Weak responder / responder trace stack: shared y-range = these
     # percentiles of the channel's values, padded by 5%
     "trace_ylim_pct": (0.05, 99.9),
     # Sliding-window correlation
