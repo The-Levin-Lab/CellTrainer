@@ -12,6 +12,11 @@ Experiments that set ``exploratory_figures`` also get each channel's responder
 mask and the pooled all-cells dF/F0 matrix + mean. Cadence-thinned experiments
 also get the pooled responder mean ± SEM over every frame (``pooled_unthinned``).
 
+Opt-in standalone figures also get ``responder_traces``
+(``responder_trace_figures``: each channel's dF/F0 matrix and responder mask)
+and ``background`` (``filter_dead_frames``: each channel's sampled background
+and dead frames).
+
 The matplotlib rendering lives in ``plots/dff.py``; this script writes only
 numbers. dF/F0 math is the verbatim ``(mat - F0) / F0_safe`` with F0 from
 ``compute_f0_baseline`` — identical to the original ``dff.py``.
@@ -27,7 +32,13 @@ from analyze_responders import get_responder_masks
 from common.cli import parse_args
 from common.config import EXPERIMENTS, cell_line_label
 from common.io_paths import save_analysis_cache
-from common.pipeline import prepare_state
+from common.pipeline import (
+    DEAD_FRAME_MAD_K,
+    DEAD_FRAME_WINDOW,
+    prepare_state,
+    resolve_dead_frame_indices,
+    rolling_median,
+)
 from common.stim_helpers import (
     compute_f0_baseline,
     stim_spans_min,
@@ -138,24 +149,56 @@ def _pooled(state, exp_name, cfg, responder_masks, *, all_cells,
     return out
 
 
+def _background(state, exp_name, cfg):
+    """Per channel: the sampled background, its dead frames
+    (``resolve_dead_frame_indices``), the detection rule's rolling median (None
+    with a ``bad_frames_file``) and the stimulus spans in frame positions."""
+    listed = bool(cfg.get("bad_frames_file"))
+    per_channel = {}
+    for ch in cfg["channels"]:
+        bg = np.asarray(state["bg_trace"][exp_name][ch], dtype=float)
+        frames = np.arange(bg.size, dtype=float)
+        frame_min = frames_to_min(state, exp_name, ch, frames)
+        spans, stim_label = stim_spans_min(state, exp_name, ch, cfg)
+        per_channel[ch] = {
+            "bg": bg,
+            "median": None if listed else rolling_median(bg),
+            "dead_frames": np.asarray(resolve_dead_frame_indices(cfg, bg), dtype=int),
+            "stim_spans": [tuple(np.interp(span, frame_min, frames)) for span in spans],
+            "stim_label": stim_label,
+        }
+    return {"per_channel": per_channel, "listed": listed,
+            "mad_k": DEAD_FRAME_MAD_K, "window": DEAD_FRAME_WINDOW}
+
+
 def analyze(experiments, state):
     responder_masks = get_responder_masks(experiments, state)
     for exp_name, cfg in experiments.items():
         exploratory = bool(EXPERIMENTS.get(exp_name, {}).get("exploratory_figures"))
         per_channel = {}
+        responder_traces = {}
         for ch in cfg["channels"]:
             d = _channel_dff(state, exp_name, ch, cfg)
+            mask = responder_masks.get((exp_name, ch))
+            mask = (np.zeros(d["n_all"], dtype=bool) if mask is None
+                    else np.asarray(mask, dtype=bool))
             if exploratory:
-                mask = responder_masks.get((exp_name, ch))
-                d["mask"] = (
-                    np.zeros(d["n_all"], dtype=bool)
-                    if mask is None
-                    else np.asarray(mask, dtype=bool)
-                )
+                d["mask"] = mask
+            if cfg.get("responder_trace_figures"):
+                # The channel's own matrix (same arrays, stored once) + mask
+                responder_traces[ch] = {
+                    "frame_min": d["frame_min"], "dff_mat": d["dff_mat"],
+                    "mask": mask, "spans": d["spans"],
+                    "stim_label": d["stim_label"],
+                }
             per_channel[ch] = d
         data = {"per_channel": per_channel,
                 "pooled": _pooled(state, exp_name, cfg, responder_masks,
                                   all_cells=exploratory)}
+        if responder_traces:
+            data["responder_traces"] = responder_traces
+        if cfg.get("filter_dead_frames"):
+            data["background"] = _background(state, exp_name, cfg)
         # Cadence-thinned experiments: the responder mean at every frame too
         # (Fig 8 trace, display only)
         if exp_name in state.get("corrected_lum_unthinned", {}):

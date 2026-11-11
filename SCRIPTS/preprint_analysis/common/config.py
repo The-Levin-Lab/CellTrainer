@@ -133,6 +133,14 @@ CADENCE_MATCH = {
 #   non-responder dF/F0 trace stacks and the pooled dF/F0 traces (and has
 #   analyze_dff.py cache the pooled all-cells matrix they need). Without it,
 #   make_figures.py renders only the mosaic panels.
+#
+# responder_trace_figures (optional):
+#   True also renders each channel's non-responder and responder dF/F0
+#   traces (``{ch}_responder_traces``; no mosaic uses it).
+#
+# sliding_corr_window_minutes (optional):
+#   Window width (min) of the per-channel sliding-window correlation figure
+#   (``{ch}_sliding_corr``; no mosaic uses it). Unset = no figure.
 EXPERIMENTS = {
     "c2c12_dmso_09APR26": {
         "dir": "EXPERIMENTS/other/c2c12_dmso_pulses_perfusion_09APR26",
@@ -163,6 +171,12 @@ EXPERIMENTS = {
         # ~21 s: the frames after minute ~89 are thinned to train 1's frame
         # pattern before any analysis (CADENCE_MATCH above)
         "cadence_match": True,
+        # Whole-field flash frames: detected from the sampled background (no
+        # ``bad_frames_file``) and interpolated before the cadence thinning
+        "filter_dead_frames": True,
+        # Standalone figures outside the mosaics (see the key notes above)
+        "responder_trace_figures": True,
+        "sliding_corr_window_minutes": 10.5,
         "timestamps": {
             "channel 1": f"{DATA_DIR}/c2c12_dmso_09APR26/timestamps/C2C12 DMSO perfusion 09APR26 channel 1 timestamps.csv",
             "channel 2": f"{DATA_DIR}/c2c12_dmso_09APR26/timestamps/C2C12 DMSO perfusion 09APR26 channel 2 timestamps.csv",
@@ -223,6 +237,9 @@ EXPERIMENTS = {
             f"{DATA_DIR}/pc3_dmso_23MAR26/"
             "PC3 bad frames light and dark.txt"
         ),
+        # Standalone figures outside the mosaics (see the key notes above)
+        "responder_trace_figures": True,
+        "sliding_corr_window_minutes": 3.5,
         "timestamps": {
             "channel 1": f"{DATA_DIR}/pc3_dmso_23MAR26/PC3 DMSO pulses perfusion 23MAR26 timestamps.csv",
         },

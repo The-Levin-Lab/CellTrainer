@@ -26,8 +26,9 @@ run_aggregate_plots.sh   ──▶ make_figures.py ─▶ <OUT_ROOT>/<exp>/*.png
    panels (for PC-3, the same set as C2C12, minus the train-dynamics panels
    that need ≥ 2 wells); NRK, which sets `exploratory_figures` in
    `common/config.py`, also gets its responder / non-responder trace stacks
-   and pooled traces. The analyses likewise compute only what these figures
-   show. A mosaic that is a preprint figure
+   and pooled traces. A few opt-in figures no mosaic uses are listed under
+   "Standalone figures outside the mosaics" below. The analyses likewise
+   compute only what these figures show. A mosaic that is a preprint figure
    is saved as `mosaics/Fig<N>_<name>.png` (its `preprint_fig` in
    `plots/mosaics.py`). Optionally runs `aggregate_preprint_pdf.py` (set
    `AGGREGATE_PDF=true`).
@@ -78,6 +79,48 @@ copies it to `supplement/README.md`, so **edit it here**, not in `supplement/`.
 The same goes for `load_supplement.py`. After editing either one without
 re-running the export, copy it into `supplement/` and update only its line in
 `supplement/CHECKSUMS.sha256`.
+
+## Dead-frame repair
+
+Some frames are bad over the whole field (a dropped dark frame or a one-frame
+flash). Background correction removes only the spatial shape of the fitted
+background, not its level, so such a frame passes into every cell's trace.
+
+Experiments that set `filter_dead_frames` in `common/config.py` have these
+frames repaired in `prepare_state`, on the full recording and before cadence
+thinning: `mask_dead_frames` sets them to NaN in every cell and
+`fill_dead_frames` interpolates each cell linearly across them. The per-frame
+background fit is interpolated across the same frames.
+
+- With a `bad_frames_file` (see `data/README.md`), that list is used.
+- Without one, `detect_dead_frame_indices` flags frames whose sampled
+  background (`bg_sampled_mean`) sits more than `DEAD_FRAME_MAD_K` robust s.d.
+  (1.4826 × MAD) from its `DEAD_FRAME_WINDOW`-frame rolling median, per
+  chamber.
+
+The repaired frames are listed in each chamber's `metadata.json`
+(`dead_frames`). The supplement's corrected and dF/F0 tables already hold the
+repaired values, so `load_supplement.py` applies nothing further.
+
+## Standalone figures outside the mosaics
+
+Each is switched on per experiment in `common/config.py` and saved with the
+other standalone PNGs in `results/<exp>/`:
+
+- `background_dead_frames.png` (`filter_dead_frames`; `analyze_dff.py`,
+  `plots/dff.py`): each chamber's sampled background per frame, dead frames
+  circled, over the detection rule's rolling median when there is one.
+- `<channel>_responder_traces.png` (`responder_trace_figures`; same files):
+  non-responder and responder dF/F₀ traces under the group mean ± 1 s.e.m.,
+  on a shared percentile-clipped y-range.
+- `<channel>_sliding_corr.png` (`sliding_corr_window_minutes`;
+  `analyze_correlation_distance.py`, `plots/correlation_distance.py`):
+  pairwise Pearson r in a sliding time window for all, responder and
+  non-responder pairs. Thin lines are a seeded random draw of pairs; the mean
+  and ± 1 s.e.m. band use every pair.
+
+Each stacks several panels in one PNG (`nrows` in its `FigureSpec`), so its
+render function takes a list of axes and cannot be a mosaic cell.
 
 ## Cadence matching (preprint v2)
 
@@ -194,6 +237,8 @@ defined in `plots/mosaics.py` but left out of the default `MOSAICS` in
   back in `clustering.pkl`) does the same for version-7 caches. Version 10
   (non-responders in place of all cells: the correlation-vs-distance Mantel
   tests and the response violins) does the same for version-9 caches.
+  Version 11 (C2C12 flash frames interpolated before any analysis) does the
+  same for version-10 caches.
 - Random draws (the responder pseudo-stimulus null, permutation nulls) are
   seeded per experiment, so an analysis gives the same numbers whether
   experiments run in one process (`load_supplement.py`) or one per process

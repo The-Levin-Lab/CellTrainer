@@ -9,18 +9,15 @@ Pairwise Pearson r vs. distance, as STANDALONE single-axis figures:
     ``corr_vs_dist_combined_pearson``
 
 
-Each panel sets the responders' pairs (blue) against the non-responders'
-pairs (gray); pairs of one responder and one non-responder are not drawn.
-The descriptive least-squares fit lines (``scipy.linregress``) are recomputed
-HERE from the cached ``pw_dist`` / ``pw_corr`` vectors — they are
-deterministic. The Mantel p-values come from the cache (the analysis layer ran
-the permutation tests); this layer never recomputes a significance test. Each
-fit line carries its p and Holm-adjusted p (the panel's two tests, responders
-and non-responders, adjusted together), under a legend title naming the test:
-the per-chamber Mantel test, or for the pooled panel the replicate-level t-test
-of the per-channel Mantel r against 0. A subset with fewer than 4 cells has no
-test: its points are drawn without a fit line, and its legend entry says so. Label / title / caveat text lives centrally in
+Each panel draws the responders' pairs (blue) and the non-responders' pairs
+(gray), each with a descriptive least-squares fit line (``scipy.linregress``)
+recomputed here from the cached ``pw_dist`` / ``pw_corr``; mixed pairs are not
+drawn. Test p-values come from the cache; this layer only Holm-adjusts each
+panel's two. Label / title / caveat text lives centrally in
 ``figures_spec.py``; these functions pull it from the passed ``spec``.
+
+``render_sliding_corr`` draws the stacked standalone ``{ch}_sliding_corr``
+figure (experiments that set ``sliding_corr_window_minutes``).
 """
 import matplotlib.patheffects as pe
 import matplotlib.ticker as mticker
@@ -31,14 +28,21 @@ from scipy.stats import linregress
 from common.stats import holm_correction
 from plots._base import (
     PLOT_PARAMS,
+    SUBSET_LINE_COLORS,
     clean_axes,
+    draw_lines_with_mean,
+    draw_stim_spans,
     legend_text,
+    set_time_span,
     title_of,
     xlabel_of,
     ylabel_of,
 )
 
 NAME = "correlation_distance"
+
+# Sliding-correlation panels, top to bottom: (cached pair set, line colors)
+SLIDING_PANELS = (("all", "all"), ("RR", "responders"), ("NN", "nonresponders"))
 
 PAIR_CLASS_COLORS = {
     "RR": PLOT_PARAMS["rr_color"],   # blue — both responders
@@ -53,8 +57,8 @@ PAIR_CLASS_LABEL = {
     "RR": "Responders",
     "NN": "Non-responders",
 }
-# Scatter alpha of each cloud; a cloud of fewer than SPARSE_PAIRS pairs (the
-# NRK non-responders) is drawn darker and larger so it reads over the other
+# Scatter alpha of each cloud; a cloud of fewer than SPARSE_PAIRS pairs is
+# drawn darker and larger so it reads over the other
 PAIR_CLASS_ALPHA = {"RR": 0.30, "NN": 0.20}
 SPARSE_PAIRS = 500
 SPARSE_ALPHA = 0.6
@@ -192,17 +196,12 @@ def _fit_and_plot_subset(ax, dists, corrs, color, label_prefix, *,
 
 def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
                           tests=None, n_cells=None):
-    """Scatter pairwise (distance, correlation): the responders' pairs (blue)
-    over the non-responders' pairs (gray), each with its fit line; pairs of one
-    responder and one non-responder are not drawn.
+    """Scatter pairwise (distance, correlation) of the responders' pairs (blue)
+    and the non-responders' pairs (gray), each with its fit line.
 
-    ``tests`` maps "RR" / "NN" to ``(stat, p_adj)``: the subset's test result
-    (a dict with ``p_value``, or None when it has no test) and its
-    Holm-adjusted p, which label the fit lines. A subset without a test (fewer
-    than 4 cells; ``n_cells`` maps "RR" / "NN" to the cell count) keeps its
-    points but gets no fit line, only a legend entry saying why. Without pair
-    classes (no responder threshold) one fit runs over every pair. Returns True
-    if anything was drawn (the caller adds the legend).
+    ``tests`` maps "RR" / "NN" to ``(stat, p_adj)``; ``stat`` None means
+    untested (points only, legend entry from ``n_cells``). Without pair
+    classes one fit runs over every pair. Returns True if anything was drawn.
     """
     if not pair_classes or not any(np.asarray(m).any() for m in pair_classes.values()):
         return _fit_and_plot_subset(
@@ -257,12 +256,10 @@ def _scatter_corr_vs_dist(ax, pw_dist, pw_corr, *, pair_classes=None,
 def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
     """One per-chamber panel: pairwise Pearson r vs distance.
 
-    ``payload`` carries this channel's cached ``pw_dist`` / ``pw_corr`` vectors,
-    ``pair_classes``, the per-cell Mantel results of the responders and the
-    non-responders (``mantel_rr`` / ``mantel_nn``, None when that subset has
-    fewer than 4 cells) with their Holm-adjusted p (``p_rr_holm`` /
-    ``p_nn_holm``), which go in the legend under a title naming the test, and
-    the cell counts ``n_responders`` / ``n_nonresponders``.
+    ``payload`` carries this channel's cached ``pw_dist`` / ``pw_corr``,
+    ``pair_classes``, the Mantel results ``mantel_rr`` / ``mantel_nn`` with
+    their Holm-adjusted ``p_rr_holm`` / ``p_nn_holm``, and the cell counts
+    ``n_responders`` / ``n_nonresponders``.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
@@ -302,12 +299,10 @@ def render_corr_vs_dist_channel(ax, payload, spec, *, fill):
 def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
     """One pooled panel: pairwise Pearson r vs distance, all channels combined.
 
-    ``payload`` carries the per-channel ``pw_dist`` / ``pw_corr`` / ``pair_class``
-    lists already concatenated here, plus the cached replicate-level results
-    of the responders and the non-responders (``p_rr`` / ``p_nn``: t-test of
-    the per-channel Mantel r against 0) and their Holm-adjusted p
-    (``p_rr_holm`` / ``p_nn_holm``) for the legend, whose title
-    (``spec.legend["test"]``) names the test.
+    ``payload`` carries the concatenated ``pw_dist`` / ``pw_corr`` /
+    ``pair_classes``, the replicate-level t-tests ``p_rr`` / ``p_nn``
+    (per-channel Mantel r vs 0) and their Holm-adjusted ``p_rr_holm`` /
+    ``p_nn_holm``.
     """
     P = PLOT_PARAMS
     clean_axes(ax)
@@ -337,6 +332,38 @@ def render_corr_vs_dist_combined(ax, payload, spec, *, fill):
                       title_fontsize=P["legend_fontsize"], alignment="left");
 
 
+def render_sliding_corr(axes, payload, spec, *, fill):
+    """Stacked panels (all, RR, NN pairs): sliding-window Pearson r at each
+    window center. Thin lines are the cached random draw of pairs; the mean
+    and ±1 s.e.m. band use every pair."""
+    P = PLOT_PARAMS
+    x = payload["centers"]
+    for ax, (key, colors) in zip(axes, SLIDING_PANELS):
+        clean_axes(ax)
+        sub = payload["subsets"][key]
+        line_color, mean_color = SUBSET_LINE_COLORS[colors]
+        if sub["n_pairs"]:
+            draw_lines_with_mean(
+                ax, x, sub["lines"], sub["mean"], sub["sem"],
+                line_color=line_color, mean_color=mean_color,
+                line_alpha=P["pair_line_alpha"],
+                mean_label=legend_text(spec, "mean", fill),
+                band_label=legend_text(spec, "sem", fill),
+            )
+        draw_stim_spans(ax, payload["spans"], payload["stim_label"],
+                        P["stim_color"], alpha=0.18)
+        ax.axhline(0, color="gray", lw=1.0, ls="--", alpha=0.5, zorder=0)
+        set_time_span(ax, *payload["xlim"])    # the recording, not the centers
+        ax.set_ylim(*P["sliding_corr_ylim"])
+        ax.set_xlabel(xlabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+        ax.set_ylabel(ylabel_of(spec, fill), fontsize=P["axis_label_fontsize"])
+        ax.set_title(
+            title_of(spec, dict(fill, group=legend_text(spec, key, fill),
+                                n_cells=sub["n_cells"], n_pairs=sub["n_pairs"])),
+            fontsize=P["title_fontsize"], fontweight=P["title_fontweight"])
+        ax.legend(fontsize=P["legend_fontsize"], loc="lower right");
+
+
 # =============================================================================
 # Figure enumeration
 # =============================================================================
@@ -349,6 +376,16 @@ def iter_figures(blob, exp_name):
     data = blob["data"]
     meta = blob["meta"]
     window_label = data["window_label"]
+
+    # ------------------------------------------------------------------ sliding
+    for ch, d in (data.get("sliding") or {}).items():
+        n_fr = d["frames_per_window"]
+        yield (
+            "sliding_corr", d,
+            {"exp_name": exp_name, "ch": ch, "window_min": d["window_min"],
+             "step_min": d["step_min"],
+             "frames_per_window": f"{n_fr.min()}–{n_fr.max()}"},
+        )
 
     # Channels the source drew an "insufficient data/samples" placeholder for
     # are skipped

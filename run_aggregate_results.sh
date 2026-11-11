@@ -14,8 +14,10 @@ ANALYSES="all"
 # OPTIONS:
 #   responders            — shared responder thresholds + masks (run first)
 #   dff                   — dF/F0 stacked traces + responder-pooled mean
+#                           (+ responder traces, background with dead frames)
 #   average_peak          — per-stimulus dF/F0 peak segments (DMSO only)
 #   correlation_distance  — pairwise correlation vs spatial distance + Mantel
+#                           (+ sliding-window pairwise correlation)
 #   clustering            — pooled PCA (no clustering)
 #   response_violins      — pooled per-stim response heights
 #   train_dynamics        — cadence-matched train means, pulse profiles (DMSO)

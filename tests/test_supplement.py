@@ -13,6 +13,10 @@ import pytest
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "SCRIPTS", "preprint_analysis"))
+
+from common.pipeline import detect_dead_frame_indices
+
 BUNDLE = os.path.join(ROOT, "supplement")
 READ = {"float_precision": "round_trip"}  # exact float64, as load_supplement.py reads
 
@@ -20,12 +24,21 @@ with open(os.path.join(BUNDLE, "index.json")) as _f:
     INDEX = json.load(_f)
 CHAMBERS = [e["chamber"] for e in INDEX["chambers"]]
 
-# Responders per chamber at alpha = 0.05 (ANALYSIS_VERSION 9). C2C12 is
-# thinned to train 1's cadence; C2C12 and PC-3 use time-based windows
+# Expected responders per chamber (ANALYSIS_VERSION 11)
 RESPONDERS = {
-    "C2C12_A": 40, "C2C12_B": 123, "C2C12_C": 90, "PC3": 174,
+    "C2C12_A": 40, "C2C12_B": 130, "C2C12_C": 100, "PC3": 174,
     "NRK_A": 55, "NRK_B": 60, "NRK_C": 56, "NRK_D": 42,
 }
+
+
+# One-frame whole-field flashes the dead-frame detector finds per C2C12 chamber
+C2C12_FLASH_FRAMES = {
+    "C2C12_A": [75, 110, 351, 477],
+    "C2C12_B": [3, 15, 24, 39, 110, 237],
+    "C2C12_C": [23, 126, 203, 355, 386],
+}
+# Repaired (masked + interpolated) frames per chamber; PC-3's are listed by hand
+DEAD_FRAME_COUNTS = {**{c: len(f) for c, f in C2C12_FLASH_FRAMES.items()}, "PC3": 24}
 
 
 def _path(chamber, suffix):
@@ -126,6 +139,30 @@ def test_dff_recomputes_exactly(chamber):
     f0_safe = np.where(f0 == 0, np.nan, f0)
     expected = (mat - f0) / f0_safe
     assert np.array_equal(expected, dff.values, equal_nan=True)
+
+
+@pytest.mark.parametrize("chamber", CHAMBERS)
+def test_dead_frames_repaired(chamber):
+    """Listed dead frames are a straight line between each cell's good neighbors."""
+    meta = _meta(chamber)
+    dead = np.array(meta["dead_frames"], dtype=int)
+    assert meta["filter_dead_frames"] == (chamber in DEAD_FRAME_COUNTS)
+    assert dead.size == DEAD_FRAME_COUNTS.get(chamber, 0)
+    if not dead.size:
+        return
+    corr = _matrix(chamber, "fluorescence_bgcorrected.csv").values
+    assert np.isfinite(corr).all()
+    good = np.setdiff1d(np.arange(corr.shape[1]), dead)
+    for row in corr:
+        assert np.array_equal(row[dead], np.interp(dead, good, row[good]))
+
+
+@pytest.mark.parametrize("chamber", sorted(C2C12_FLASH_FRAMES))
+def test_c2c12_flash_frames_autodetected(chamber):
+    """C2C12 dead frames are what the detector flags on the bundle's own background."""
+    bg = pd.read_csv(_path(chamber, "background.csv"), **READ)["bg_sampled_mean"]
+    flagged = detect_dead_frame_indices(bg.values.astype(np.float32))
+    assert flagged.tolist() == _meta(chamber)["dead_frames"] == C2C12_FLASH_FRAMES[chamber]
 
 
 @pytest.mark.parametrize("chamber", CHAMBERS)

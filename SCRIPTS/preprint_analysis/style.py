@@ -141,6 +141,23 @@ PLOT_PARAMS = {
     "train_bar_group_width": 0.8,     # x span of one train's per-well bars
     "profile_lw": 1.6,
     "profile_markersize": 4,
+
+    # --- stacked standalone figures (FigureSpec.nrows panels, one per row) ---
+    "stack_row_height": 2.4,          # inches per panel
+    "stack_extra_height": 0.4,        # plus the suptitle
+    "mean_halo_lw": 2.4,              # white halo added to a mean line's width
+    "band_alpha": 0.25,               # s.e.m. band under a mean line
+    # Non-responder / responder trace stack: shared y-range = these
+    # percentiles of the channel's values, padded by 5%
+    "trace_ylim_pct": (0.05, 99.9),
+    # Sliding-window correlation
+    "pair_line_alpha": 0.08,          # one line per cell pair
+    "sliding_corr_ylim": (-1.1, 1.1),
+    # Sampled background with the interpolated dead frames
+    "bg_trace_color": "#08306b",
+    "bg_median_color": "#9ecae1",
+    "dead_frame_color": "#e66101",
+    "dead_frame_markersize": 5,
 }
 
 # Default standalone figure size (single axis at full width).

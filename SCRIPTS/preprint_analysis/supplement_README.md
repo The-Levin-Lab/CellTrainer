@@ -121,8 +121,17 @@ lossy by construction, since it maps many cell IDs onto a repeating palette.
    outside `*_mask_analyzed_cells` are dropped (417→185, 364→276, 245→232 for
    chambers A/B/C). This is the only reason the raw and corrected tables differ
    in cell count; PC-3 and NRK apply no cell filter.
-5. **Dead-frame repair** *(PC-3)* — dropped/flash camera frames (listed in
-   `metadata.json → dead_frames`) are masked and linearly interpolated.
+5. **Dead-frame repair** *(C2C12, PC-3)* — frames that are bad over the whole
+   field are masked in every cell and filled by linear interpolation between
+   the cell's nearest good frames; they are listed in
+   `metadata.json → dead_frames`. For PC-3 they are 24 dropped or flashed
+   camera frames listed by hand. For C2C12 they are one-frame flashes
+   (background and cells brighten together) found automatically in each
+   chamber: frames whose `bg_sampled_mean` sits more than 6 robust s.d. from
+   its 21-frame rolling median (4, 6 and 5 frames in chambers A, B and C).
+   `bg_sampled_mean` in `*_background.csv` keeps the measured value on those
+   frames; `bg_fit_min` is interpolated across them. `*_fluorescence_raw.csv`
+   is untouched.
 6. **Time clipping** *(NRK)* — analysis restricted to the first 30 min.
 7. **Normalization** — F₀ is each cell's mean background-corrected
    fluorescence over the frames before the first stimulus

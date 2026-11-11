@@ -175,6 +175,22 @@ def resample_rows(mat, minutes, grid):
     return out
 
 
+def sliding_windows(minutes, window_min, step_min):
+    """Windows of ``window_min`` minutes stepped by ``step_min``, all within
+    the first and last of ``minutes``.
+
+    Returns ``(centers, cols)``: each window's center minute and the column
+    indices of its frames, ``center - window_min / 2 <= t < center +
+    window_min / 2``.
+    """
+    minutes = np.asarray(minutes, dtype=float)
+    half = window_min / 2
+    centers = np.arange(minutes[0] + half, minutes[-1] - half + 1e-9, step_min)
+    cols = [np.nonzero((minutes >= c - half) & (minutes < c + half))[0]
+            for c in centers]
+    return centers, cols
+
+
 def _median_minutes_per_frame(known_frames, known_minutes):
     """Median physical interval (minutes) between consecutive frames."""
     df = np.diff(np.asarray(known_frames, dtype=float))

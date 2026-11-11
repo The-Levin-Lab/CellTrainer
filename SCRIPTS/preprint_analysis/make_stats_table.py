@@ -1,24 +1,13 @@
-"""Write every value the preprint Figs 5–10 legends rest on to one table, for
-the supplementary statistics table: each statistical test drawn in Figs 6a, 7
-and 10, plus the descriptive values beside them (cell and pair counts,
-per-chamber responder thresholds, fit slopes and r, PCA variance, values left
-off the Fig 6c log axis, Fig 6c median heights per train, chamber means per
-train, shares of cells returning to baseline). Figs 6a and 10 test the
-responders' and the non-responders' pairs separately; each chamber's two
-Mantel tests are Holm-adjusted together (the Fig 10 panels, and the
-per-chamber inputs to Fig 6a's t-tests). A subset with fewer than 4 cells in
-a chamber has no Mantel test (and no fit line), so its chamber has a family
-of one.
+"""Write the values behind the preprint Figs 5–10 legends to one table, for the
+supplementary statistics table: each statistical test drawn in Figs 6a, 7 and
+10, plus the descriptive values beside them.
 
     python SCRIPTS/preprint_analysis/make_stats_table.py
 
 Reads the analysis caches only. Panel values come from the payloads the mosaic
 renders, so Fig 7's Holm-adjusted p-values are the ones its stars and brackets
 use; each t-test is recomputed from the chamber values and checked against
-the cached p. Descriptive rows have Test = "Descriptive (no test)". Chambers
-are named as in the figures (C2C12 A–C in channel order, NRK by its chamber
-letter; the single PC-3 chamber is "single chamber"); "Replicates" lists them
-in the order of "Replicate values". Writes
+the cached p. Descriptive rows have Test = "Descriptive (no test)". Writes
 ``results/stats/supplementary_table_statistics.csv`` (UTF-8 with BOM, so Excel
 shows Δ and − correctly).
 """
@@ -173,7 +162,7 @@ def _mosaic_cell(mosaic, spec_key):
 
 
 def count_rows():
-    """Cells analyzed, responders and non-responders per chamber (Figs 5–8, 10)."""
+    """Cells analyzed, responders and non-responders per chamber."""
     rows = []
     for exp, figs in COUNT_FIGS.items():
         by_channel = load_analysis_cache(exp, "responders")["data"]["masks"]
@@ -201,10 +190,8 @@ def count_rows():
 
 
 def threshold_rows():
-    """Each chamber's responder threshold T: the (1 − alpha) percentile of the
-    null |mean response| over the chamber's cells and pseudo-replicates. A cell
-    is a responder when its mean response crosses T in the stimulus's
-    direction (≥ +T for DMSO, ≤ −T for acid)."""
+    """Each chamber's responder threshold T, the (1 − alpha) percentile of its
+    null |mean response|."""
     rows = []
     for exp, figs in COUNT_FIGS.items():
         data = load_analysis_cache(exp, "responders")["data"]
@@ -226,7 +213,8 @@ def threshold_rows():
 
 
 def _corr_rows(mosaic, spec_key):
-    """Per-chamber Mantel rows for every ``spec_key`` cell of ``mosaic``."""
+    """Per-chamber Mantel rows for every ``spec_key`` cell of ``mosaic``, each
+    chamber's tests Holm-adjusted together."""
     m = MOSAICS[mosaic]
     exp = m["experiments"][0]
     per_channel = load_analysis_cache(exp, "correlation_distance")["data"]["per_channel"]
@@ -254,11 +242,8 @@ def _corr_rows(mosaic, spec_key):
 
 
 def fig6a_rows():
-    """Fig 6a: per-chamber Mantel r of the responders' and the non-responders'
-    pairs, each tested across chambers (the panel's two tests, Holm-adjusted
-    together), the per-chamber Mantel tests they combine (each chamber's two
-    Holm-adjusted together, as in Fig 10), then the descriptive fits over the
-    pooled pairs."""
+    """Fig 6a: the t-tests of per-chamber Mantel r (Holm-adjusted together),
+    the per-chamber Mantel tests they combine, then the pooled-pair fits."""
     mosaic = "c2c12_corr_pca_responses"
     mkey, payload, _ = _mosaic_cell(mosaic, "corr_vs_dist_combined_pearson")
     fig = _fig_label(mosaic, mkey)
@@ -335,9 +320,8 @@ def fig6bc_rows():
 
 
 def fig7_rows():
-    """Fig 7: every test a train-means panel draws, from its render payload,
-    after the chamber means per train (c–e) and, for e, the share of cells in
-    each returns bin."""
+    """Fig 7, per train-means panel: its descriptive chamber values, then the
+    tests it draws, from its render payload."""
     mosaic = "c2c12_train_dynamics"
     m = MOSAICS[mosaic]
     rows = []
@@ -389,9 +373,8 @@ def fig7_rows():
 
 
 def fig10_rows():
-    """Fig 10: each NRK chamber's Mantel tests of the responders' and the
-    non-responders' pairs, Holm-adjusted together, then the descriptive fits
-    of the subsets the panel draws a line for (the tested ones)."""
+    """Fig 10: each NRK chamber's Mantel tests, then the fits of its tested
+    subsets."""
     mosaic = "nrk_chambers_dff_corr"
     rows = _corr_rows(mosaic, "corr_vs_dist_channel_pearson")
     m = MOSAICS[mosaic]

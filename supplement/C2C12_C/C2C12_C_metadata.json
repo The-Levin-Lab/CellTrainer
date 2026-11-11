@@ -318,8 +318,14 @@
     25
   ],
   "time_window_minutes": null,
-  "filter_dead_frames": false,
-  "dead_frames": [],
+  "filter_dead_frames": true,
+  "dead_frames": [
+    23,
+    126,
+    203,
+    355,
+    386
+  ],
   "real_setpoint_min": null,
   "frame_minutes_src": {
     "frames": [
@@ -1440,6 +1446,6 @@
   ],
   "frame0_mask_n_labels": 417,
   "n_mask_frames_available": 553,
-  "analyzed_cells_mask_source": "channel_3_image_0_a_timepoint_00000_circle_area_filtered.npy",
+  "analyzed_cells_mask_source": "channel_3_image_0_a_timepoint_00000_circle_area_filtered.npz",
   "analyzed_cells_mask_n_labels": 251
 }

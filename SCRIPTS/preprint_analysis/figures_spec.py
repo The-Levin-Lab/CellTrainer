@@ -60,6 +60,31 @@ _add("dff_pooled_traces", FigureSpec(
     legend={"mean": "Pooled mean ({n_total} cells)"},
 ))
 
+# Standalone only (no mosaic uses them). Experiments that set
+# "responder_trace_figures": every non-responder over every responder
+_add("responder_traces", FigureSpec(
+    id="{ch}_responder_traces", analysis="dff", scope="channel",
+    render=_dff.render_responder_traces, nrows=2,
+    title="{group} (n = {n_cells} cells)",
+    xlabel="Time (min)", ylabel="Fluorescence (ΔF/F₀)",
+    suptitle="{exp_name} / {ch} — ΔF/F₀ of every non-responder and responder",
+    legend={"nonresponders": "Non-responders", "responders": "Responders",
+            "sem": "±1 s.e.m.", "mean": "Mean"},
+))
+# Experiments that set "filter_dead_frames": one panel per chamber
+_add("background_dead_frames", FigureSpec(
+    id="background_dead_frames", analysis="dff", scope="experiment",
+    render=_dff.render_background, nrows="n_chambers",
+    title="{chamber}: interpolated frames {frame_list}",
+    xlabel="Frame", ylabel="Background fluorescence (a.u.)",
+    suptitle="{exp_name} — sampled background per frame, interpolated dead frames",
+    legend={"chamber": "Chamber {letter}",
+            "bg": "Sampled background",
+            "median": "Rolling median ({window} frames)",
+            "dead": "Interpolated frame (> {mad_k:g} robust s.d. from the median)",
+            "dead_listed": "Interpolated frame (bad-frames list)"},
+))
+
 
 # =============================================================================
 # Clustering — PCA + UMAP  (plots/clustering.py)
@@ -136,6 +161,20 @@ _add("corr_vs_dist_combined_pearson", FigureSpec(
     legend={**_LEGEND_CORR,
             "test": "t-test of per-chamber Mantel r vs 0 (n = {n_chambers} chambers)"},
     caveat=_CORR_CAVEAT,
+))
+# Standalone only (no mosaic uses it). Experiments that set
+# "sliding_corr_window_minutes": all pairs, responders' pairs, non-responders'
+_add("sliding_corr", FigureSpec(
+    id="{ch}_sliding_corr", analysis="correlation_distance", scope="channel",
+    render=_corr.render_sliding_corr, nrows=3,
+    title="{group} (n = {n_cells} cells, {n_pairs:,} pairs)",
+    xlabel="Window center (min)", ylabel="Pearson r",
+    suptitle="{exp_name} / {ch} — pairwise Pearson r in a sliding "
+             "{window_min:g}-min window ({step_min:.3g}-min step, "
+             "{frames_per_window} frames per window)",
+    legend={"all": "All cells", "RR": "Responders only",
+            "NN": "Non-responders only",
+            "sem": "±1 s.e.m.", "mean": "Mean"},
 ))
 
 

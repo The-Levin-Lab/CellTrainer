@@ -44,8 +44,22 @@ from io_utils import load_msgpack
 # when ``bad_frames_file`` replaced auto-detection for an experiment).
 PIPELINE_VERSION = 3
 
+# Automatic dead-frame rule: a frame is dead when the sampled background sits
+# more than DEAD_FRAME_MAD_K robust s.d. (1.4826 x MAD) from its rolling
+# median over DEAD_FRAME_WINDOW frames.
+DEAD_FRAME_MAD_K = 6.0
+DEAD_FRAME_WINDOW = 21
 
-def detect_dead_frame_indices(bg_trace, *, mad_k=6.0, window=21):
+
+def rolling_median(bg_trace, window=DEAD_FRAME_WINDOW):
+    """Rolling median of ``bg_trace`` over ``window`` frames, the reference
+    the dead-frame rule measures each frame against."""
+    return median_filter(np.asarray(bg_trace, dtype=np.float64), size=window,
+                         mode="nearest")
+
+
+def detect_dead_frame_indices(bg_trace, *, mad_k=DEAD_FRAME_MAD_K,
+                              window=DEAD_FRAME_WINDOW):
     """Return frame indices where ``bg_trace`` diverges from rolling median.
 
     Uses a robust median-absolute-deviation test against a rolling median over
@@ -56,7 +70,7 @@ def detect_dead_frame_indices(bg_trace, *, mad_k=6.0, window=21):
     bg = np.asarray(bg_trace, dtype=np.float64)
     if bg.size < 3:
         return np.array([], dtype=np.int64)
-    med = median_filter(bg, size=window, mode="nearest")
+    med = rolling_median(bg, window)
     delta = bg - med
     mad = float(np.median(np.abs(delta - np.median(delta))))
     scale = 1.4826 * mad if mad > 0 else 0.0
@@ -87,7 +101,8 @@ def load_explicit_bad_frames(path):
     return np.array(sorted(set(idx)), dtype=np.int64)
 
 
-def resolve_dead_frame_indices(cfg, bg_trace, *, mad_k=6.0, window=21):
+def resolve_dead_frame_indices(cfg, bg_trace, *, mad_k=DEAD_FRAME_MAD_K,
+                               window=DEAD_FRAME_WINDOW):
     """Frame indices to treat as dead for ``cfg``'s experiment.
 
     When ``cfg["bad_frames_file"]`` is set, the explicit frame list in that
@@ -134,9 +149,9 @@ def _bg_cache_path(exp_name, cfg):
     """Cache path keyed by whether dead-frame interpolation is enabled.
 
     Experiments with ``filter_dead_frames=False`` (or unset) keep the legacy
-    unsuffixed path so existing caches stay valid. PC3 (and any future
-    experiment that opts in) gets a separate ``__filterdead`` pickle so
-    toggling the flag never silently reuses a stale cache.
+    unsuffixed path so existing caches stay valid. Experiments that opt in
+    (C2C12, PC3) get a separate ``__filterdead`` pickle so toggling the flag
+    never silently reuses a stale cache.
     """
     suffix = "__filterdead" if cfg.get("filter_dead_frames") else ""
     return os.path.join(CACHE_DIR, f"{exp_name}{suffix}.pkl")
@@ -369,7 +384,8 @@ def compute_background_correction(experiments, recompute=RECOMPUTE_BG):
     return state
 
 
-def mask_dead_frames(experiments, state, *, mad_k=6.0, window=21):
+def mask_dead_frames(experiments, state, *, mad_k=DEAD_FRAME_MAD_K,
+                     window=DEAD_FRAME_WINDOW):
     """Mask frames where the sampled background diverges sharply from local median.
 
     Some cameras occasionally emit dark/dropped frames or flash frames that
@@ -401,7 +417,7 @@ def mask_dead_frames(experiments, state, *, mad_k=6.0, window=21):
                     f"  {exp_name} / {ch}: no dead frames detected"
                 )
                 continue
-            delta = bg - median_filter(bg, size=window, mode="nearest")
+            delta = bg - rolling_median(bg, window)
             n_neg = int(np.sum(delta[dead_idx] < 0))
             n_pos = int(np.sum(delta[dead_idx] > 0))
             dead_set = {f"f{int(i)}" for i in dead_idx}

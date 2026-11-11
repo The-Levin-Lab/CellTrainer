@@ -11,16 +11,22 @@ SAME function serves both a standalone figure and a ``subplot_mosaic`` cell
 (label/title/legend text templates, defined centrally in ``figures_spec.py``);
 ``fill`` is the dict of runtime values used to fill those templates (always
 includes ``"exp_name"``, which also selects the output directory).
+
+A spec whose ``nrows`` is not 1 is a stacked standalone figure (several panels
+in one PNG): its render function gets the list of axes, top to bottom, in
+place of ``ax``, and it cannot be a mosaic cell.
 """
 import os
 import sys
 from dataclasses import dataclass
-from typing import Callable, Optional, Tuple
+from typing import Callable, Optional, Tuple, Union
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.collections import LineCollection
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common.config import EXPERIMENTS
@@ -40,6 +46,9 @@ class FigureSpec:
     legend: Optional[dict] = None  # legend label templates, e.g. {"mean": "Mean"}
     caveat: str = ""              # standalone-only footnote (e.g. inferential caveat)
     figsize: Optional[Tuple[float, float]] = None
+    # Stacked panels of a standalone figure: a count, or the name of the
+    # ``fill`` value holding it (e.g. one panel per chamber)
+    nrows: Union[int, str] = 1
 
 
 # =============================================================================
@@ -59,6 +68,51 @@ def draw_stim_spans(ax, spans, label, color, alpha=0.18):
             color=color, alpha=alpha, linewidth=0, zorder=0,
             label=label if idx == 0 else None,
         )
+
+
+# (thin-line color, mean-line color) of a cell subset in the stacked trace and
+# sliding-correlation figures: non-responders gray, responders blue, as in the
+# split violin
+SUBSET_LINE_COLORS = {
+    "all": (PLOT_PARAMS["cell_color"], PLOT_PARAMS["mean_color"]),
+    "responders": (PLOT_PARAMS["split_resp_dot"], PLOT_PARAMS["split_mean_color"]),
+    "nonresponders": (PLOT_PARAMS["split_nonresp_dot"], PLOT_PARAMS["mean_color"]),
+}
+
+
+def draw_lines_with_mean(ax, x, rows, mean, band, *, line_color, mean_color,
+                         line_alpha, mean_label, band_label):
+    """Thin lines (one per row of ``rows``) under their ``mean``, which gets a
+    white halo, and the shaded ``mean`` ± ``band``."""
+    P = PLOT_PARAMS
+    ax.add_collection(LineCollection(
+        [np.column_stack([x, row]) for row in rows], colors=line_color,
+        linewidths=P["cell_lw"], alpha=line_alpha, zorder=1,
+    ))
+    ax.fill_between(x, mean - band, mean + band, color=mean_color,
+                    alpha=P["band_alpha"], linewidth=0, zorder=2, label=band_label)
+    ax.plot(x, mean, color=mean_color, linewidth=P["mean_lw"], zorder=3,
+            label=mean_label,
+            path_effects=[pe.Stroke(linewidth=P["mean_lw"] + P["mean_halo_lw"],
+                                    foreground="white"), pe.Normal()])
+
+
+def set_time_span(ax, lo, hi):
+    """x-limits covering ``lo``..``hi`` at matplotlib's default 5% margin, so
+    panels of different content line up on one recording span."""
+    margin = 0.05 * (hi - lo)
+    ax.set_xlim(lo - margin, hi + margin)
+
+
+def chamber_letters(channels):
+    """Chamber letter of each channel, as the figures print it: NRK channels
+    end in their letter ("channel 1 A"), the wells of a multi-well experiment
+    are lettered in channel order, and a lone well has none (None)."""
+    if all(ch.split()[-1].isalpha() for ch in channels):
+        return [ch.split()[-1] for ch in channels]
+    if len(channels) == 1:
+        return [None]
+    return [chr(ord("A") + i) for i in range(len(channels))]
 
 
 def sig_stars(p):
@@ -124,18 +178,28 @@ def exploratory(exp_name):
 # Drivers
 # =============================================================================
 def make_standalone(spec, payload, fill):
-    """Render a single-axis figure type and save it as PNG.
+    """Render one figure type and save it as PNG: a single axis, or for a
+    spec with ``nrows`` its stacked panels (the render function then gets the
+    list of axes).
 
     Output goes to ``fig_path(fill["exp_name"], spec.id.format(**fill))``.
     """
     apply_style()
-    fig, ax = plt.subplots(
-        figsize=spec.figsize or FIGSIZE_DEFAULT, dpi=PLOT_PARAMS["dpi"],
-    )
-    spec.render(ax, payload, spec, fill=fill)
+    stacked = spec.nrows != 1
+    nrows = fill[spec.nrows] if isinstance(spec.nrows, str) else spec.nrows
+    figsize = spec.figsize or FIGSIZE_DEFAULT
+    if stacked and spec.figsize is None:
+        figsize = (FIGSIZE_DEFAULT[0],
+                   nrows * PLOT_PARAMS["stack_row_height"]
+                   + PLOT_PARAMS["stack_extra_height"])
+    fig, axes = plt.subplots(nrows, 1, figsize=figsize, dpi=PLOT_PARAMS["dpi"],
+                             squeeze=False)
+    axes = list(axes[:, 0])
+    spec.render(axes if stacked else axes[0], payload, spec, fill=fill)
 
-    if ax.get_title():
-        ax.title.set_wrap(True)
+    for ax in axes:
+        if ax.get_title():
+            ax.title.set_wrap(True)
     if spec.suptitle:
         st = fig.suptitle(
             fmt(spec.suptitle, fill),

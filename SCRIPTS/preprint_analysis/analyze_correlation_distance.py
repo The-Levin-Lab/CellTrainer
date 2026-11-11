@@ -17,15 +17,16 @@ triangle VECTORS (not the NxN matrices):
   * ``n_responders``       — responders among the channel's ``n_cells``
   * ``mantel``             — {"RR": result|None, "NN": result|None} Mantel
                              permutation tests (n_perm=999, rng_seed=42) over
-                             the responders' and the non-responders' pairs,
-                             the pseudoreplication-safe significance test;
-                             None when the channel has fewer than 4 cells of
-                             that kind (or no responder threshold)
+                             the responders' and the non-responders' pairs;
+                             None below 4 cells (or no responder threshold)
 
 Plus the pooled-across-channels replicate-level Mantel p-values per subset,
 and the precomputed ``inferential_caveat`` strings. The descriptive least-squares fit
 line is NOT computed here — it is a deterministic render-side concern recomputed
 from the cached vectors in ``plots/correlation_distance.py``.
+
+Experiments that set ``sliding_corr_window_minutes`` also get ``sliding``, the
+per-channel sliding-window correlation (``_sliding_corr``).
 """
 
 import os
@@ -42,7 +43,14 @@ from common.config import LEARNING_STIMS_PER_TRAIN, PIXELS_PER_UM, cell_line_lab
 from common.io_paths import save_analysis_cache
 from common.pipeline import prepare_state
 from common.stats import inferential_caveat, mantel_test, one_sample_t_dz
-from common.stim_helpers import compute_f0_baseline, train_column_windows
+from common.stim_helpers import (
+    build_signal_matrix,
+    column_minutes,
+    compute_f0_baseline,
+    stim_spans_min,
+    train_column_windows,
+)
+from common.time_axis import sliding_windows
 
 sys.path.insert(0, "SCRIPTS/core_pipeline")
 from io_utils import lum_dict_to_df   
@@ -50,6 +58,12 @@ from io_utils import lum_dict_to_df
 
 MIN_FRAMES_FOR_CORR = 5
 WINDOW_LABEL = "full ΔF/F₀ time series"
+
+# Sliding-window correlation (experiments that set
+# ``sliding_corr_window_minutes``)
+SLIDING_STEP_DIV = 6            # the window slides by its width / this
+SLIDING_MAX_DRAWN_PAIRS = 500   # pair lines cached per subset for drawing
+SLIDING_RNG_SEED = 42           # seeds the draw of those pairs, per channel
 
 
 def window_label(cfg):
@@ -232,6 +246,79 @@ def _channel_correlations_and_mantel(ctx):
     return cmat[ctx["iu"]], mantel
 
 
+def _sliding_corr(state, exp_name, ch, cfg, responder_mask):
+    """Pairwise Pearson r of the dF/F0 traces in a sliding time window.
+
+    The window is ``cfg["sliding_corr_window_minutes"]`` wide and steps by a
+    ``SLIDING_STEP_DIV``-th of that; windows with fewer than
+    ``MIN_FRAMES_FOR_CORR`` frames get NaN. For each pair set (``all``,
+    ``RR``, ``NN``): the mean and s.e.m. of r over its pairs, and the r of up
+    to ``SLIDING_MAX_DRAWN_PAIRS`` randomly drawn pairs for drawing.
+    """
+    # Rows follow the corrected-lum CellID order of the responder masks
+    mat, _, frame_cols, _ = build_signal_matrix(state, exp_name, ch, cfg,
+                                                signal="dff")
+    col_min = column_minutes(state, exp_name, ch, frame_cols)
+    window_min = float(cfg["sliding_corr_window_minutes"])
+    step_min = window_min / SLIDING_STEP_DIV
+    centers, cols = sliding_windows(col_min, window_min, step_min)
+
+    iu = np.triu_indices(mat.shape[0], k=1)
+    if responder_mask is None:
+        responder_mask = np.zeros(mat.shape[0], dtype=bool)
+    a, b = responder_mask[iu[0]], responder_mask[iu[1]]
+    cells = {"all": mat.shape[0], "RR": int(responder_mask.sum()),
+             "NN": int((~responder_mask).sum())}
+    pair_idx = {"all": np.arange(iu[0].size), "RR": np.flatnonzero(a & b),
+                "NN": np.flatnonzero(~a & ~b)}
+    rng = np.random.default_rng(SLIDING_RNG_SEED)
+    drawn = {
+        key: (idx if idx.size <= SLIDING_MAX_DRAWN_PAIRS else
+              np.sort(rng.choice(idx, SLIDING_MAX_DRAWN_PAIRS, replace=False)))
+        for key, idx in pair_idx.items()
+    }
+
+    n_win = centers.size
+    subsets = {
+        key: {"n_cells": cells[key], "n_pairs": int(idx.size),
+              "mean": np.full(n_win, np.nan), "sem": np.full(n_win, np.nan),
+              "lines": np.full((drawn[key].size, n_win), np.nan, dtype=np.float32)}
+        for key, idx in pair_idx.items()
+    }
+    with np.errstate(invalid="ignore", divide="ignore"):
+        for k, f in enumerate(cols):
+            if f.size < MIN_FRAMES_FOR_CORR:
+                continue
+            r = np.corrcoef(mat[:, f])[iu]
+            for key, idx in pair_idx.items():
+                sub = subsets[key]
+                sub["lines"][:, k] = r[drawn[key]]
+                v = r[idx]
+                v = v[np.isfinite(v)]
+                if v.size:
+                    sub["mean"][k] = v.mean()
+                if v.size > 1:
+                    sub["sem"][k] = v.std(ddof=1) / np.sqrt(v.size)
+
+    spans, stim_label = stim_spans_min(state, exp_name, ch, cfg)
+    n_frames = np.array([f.size for f in cols])
+    print(f"  {exp_name} / {ch}: sliding correlation, {window_min:g}-min window, "
+          f"{step_min:.3g}-min step, {n_win} windows of "
+          f"{n_frames.min()}-{n_frames.max()} frames; time-averaged mean r "
+          + ", ".join(f"{key} {np.nanmean(sub['mean']):.3f} ({sub['n_pairs']} pairs)"
+                      for key, sub in subsets.items()))
+    return {
+        "centers": centers,
+        "frames_per_window": n_frames,
+        "xlim": (float(col_min[0]), float(col_min[-1])),
+        "subsets": subsets,
+        "spans": spans,
+        "stim_label": stim_label,
+        "window_min": window_min,
+        "step_min": step_min,
+    }
+
+
 def analyze(experiments, state):
     """Cache the triangle vectors + pair classes + Mantel dicts per experiment.
 
@@ -306,6 +393,12 @@ def analyze(experiments, state):
             "combined": combined,
             "window_label": window_label(cfg),
         }
+        if cfg.get("sliding_corr_window_minutes"):
+            data["sliding"] = {
+                ch: _sliding_corr(state, exp_name, ch, cfg,
+                                  responder_masks.get((exp_name, ch)))
+                for ch in channels
+            }
         meta = {
             "cell_line": cell_line,
             "exp_name": exp_name,
