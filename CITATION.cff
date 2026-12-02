@@ -44,8 +44,10 @@ authors:
   - given-names: Michael
     family-names: Levin
     affiliation: "Allen Discovery Center at Tufts University; Wyss Institute for Biologically Inspired Engineering, Harvard University"
-repository-code: "https://github.com/douglashazel/CellTrainer"
-license-url: "https://github.com/douglashazel/CellTrainer/blob/main/LICENSE"
+version: "preprint-v2"
+date-released: "2026-12-02"
+repository-code: "https://github.com/The-Levin-Lab/CellTrainer"
+license-url: "https://github.com/The-Levin-Lab/CellTrainer/blob/main/LICENSE"
 keywords:
   - cell training
   - fluorescence microscopy
