@@ -35,7 +35,12 @@ cell training, learning, and memory.
 > training of mammalian cell physiology," bioRxiv (2026).
 > <https://doi.org/10.64898/2026.08.13.744473>
 >
-> See also the [Citation](#citation) section.
+> 🗄️ **Data:** raw microscope images, segmentation masks, single-cell tables and
+> videos are in the BioImage Archive, accession
+> [S-BIAD4517](https://www.ebi.ac.uk/biostudies/bioimages/studies/S-BIAD4517).
+> <https://doi.org/10.6019/S-BIAD4517>
+>
+> See also the [Data](#data) and [Citation](#citation) sections.
 
 ## Authors
 
@@ -83,7 +88,7 @@ web GUI + Cellpose + an ONIX microscopy controller) and is **not required to
 reproduce the figures**.
 
 This README has two parts: [Part I — Analysis](#part-i--analysis) (Stage 1,
-Stage 2, the supplementary data and the tests) and
+Stage 2, the data and the tests) and
 [Part II — Instrument and lab tooling](#part-ii--instrument-and-lab-tooling)
 (the closed-loop controller and the parameter-tuning GUIs). Each part lists
 its own install requirements.
@@ -135,10 +140,10 @@ its own install requirements.
 ```
 
 Input/output **data directories** (`EXPERIMENTS/`, `results/`,
-`gifs/`, …) are git-ignored and not redistributed — see
+`gifs/`, …) are git-ignored — see
 [Expected data layout](#expected-data-layout). The one exception is
 `supplement/`, the published supplementary data bundle, which **is** tracked
-here — see [Supplementary data](#supplementary-data).
+here — see [Data](#data).
 
 ---
 
@@ -293,18 +298,37 @@ for the analysis → cache → plot contract.
 
 ---
 
-## Supplementary data
+## Data
 
-The processed single-cell data behind the manuscript is published **in this
+### Raw images (BioImage Archive)
+
+The raw microscope frames are archived in the BioImage Archive under accession
+[S-BIAD4517](https://www.ebi.ac.uk/biostudies/bioimages/studies/S-BIAD4517),
+DOI [10.6019/S-BIAD4517](https://doi.org/10.6019/S-BIAD4517): 4,570 PNG frames
+(~60 GB) covering all 8 CellASIC chambers in the paper. The archive also holds
+a video of each chamber and the same tables and masks as `supplement/`.
+
+The raw frames are only needed to redo Stage 1 (segmentation and tracking) or
+the background correction. To run Stage 1 on them, download a chamber's folder from `raw_images/` and place its
+PNG files in that experiment's `frames/` directory (see
+[Expected data layout](#expected-data-layout)).
+
+The archived data is released under
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/). The code in this
+repository is covered by its own [LICENSE](LICENSE), which limits use to
+academic, non-commercial research.
+
+### Processed data (`supplement/`)
+
+The processed single-cell data behind the manuscript is also published **in this
 repository** under [`supplement/`](supplement/) (~89 MB), covering all 8
 CellASIC chambers in the paper. Per chamber it contains raw and
 background-corrected fluorescence tables, dF/F0, cell-position tracks, the
 per-frame background and time axis, the frame-0 Cellpose masks, and a
 `metadata.json` recording the stimulus schedule, F₀ window, and response window.
 
-The raw microscope frames (~100 GB) are **not** redistributed. They are only
-needed for Stage 1 (segmentation and tracking); everything the manuscript
-reports downstream of segmentation is reproducible from the bundle alone:
+Everything the manuscript reports downstream of segmentation is reproducible
+from the bundle alone, without downloading the raw frames:
 
 ```bash
 python SCRIPTS/preprint_analysis/load_supplement.py \
@@ -316,9 +340,7 @@ python SCRIPTS/preprint_analysis/load_supplement.py \
 
 `load_supplement.py` rebuilds the Stage-2 pipeline state from the exported
 tables, so the `analyze_*.py` scripts run unchanged without the raw frames, and
-all seven figure mosaics build from the bundle. One thing cannot be reproduced
-from the bundle, because it reads the images directly: the frame-sharpness
-panel of the responder diagnostic.
+all seven figure mosaics build from the bundle.
 
 See [`supplement/README.md`](supplement/README.md) for the full column-by-column
 description, the chamber table, and notes on reading the label masks.
@@ -421,6 +443,12 @@ If you use this code or the accompanying data, please cite the preprint:
   url     = {https://doi.org/10.64898/2026.08.13.744473}
 }
 ```
+
+If you use the raw images, please also cite the dataset:
+
+> Erickson, P. (2026). *A platform for automated training of mammalian cell
+> physiology* [Data set]. BioImage Archive, S-BIAD4517.
+> https://doi.org/10.6019/S-BIAD4517
 
 For the software specifically, please cite this repository (GitHub's "Cite
 this repository" button reads [`CITATION.cff`](CITATION.cff)) and contact

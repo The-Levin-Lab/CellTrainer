@@ -62,7 +62,8 @@ Two scripts publish and consume the per-chamber data bundle at `supplement/`
   experiment tree.
 - `load_supplement.py` — **third parties.** Rebuilds the Stage-2 `state` dict
   from the exported tables and monkeypatches `common.pipeline.prepare_state`, so
-  the `analyze_*.py` scripts run unchanged without the ~100 GB of raw frames:
+  the `analyze_*.py` scripts run unchanged without the ~60 GB of raw frames
+  (archived at <https://doi.org/10.6019/S-BIAD4517>):
 
   ```bash
   python SCRIPTS/preprint_analysis/load_supplement.py \

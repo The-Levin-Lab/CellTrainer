@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this software or its data, please cite the preprint below."
+message: "If you use this software or its data, please cite the preprint below. If you use the raw images, please also cite the BioImage Archive dataset."
 type: software
 title: "Cell Trainer"
 abstract: >-
@@ -45,7 +45,7 @@ authors:
     family-names: Levin
     affiliation: "Allen Discovery Center at Tufts University; Wyss Institute for Biologically Inspired Engineering, Harvard University"
 version: "preprint-v2"
-date-released: "2026-12-02"
+date-released: "2026-12-23"
 repository-code: "https://github.com/The-Levin-Lab/CellTrainer"
 license-url: "https://github.com/The-Levin-Lab/CellTrainer/blob/main/LICENSE"
 keywords:
@@ -54,6 +54,19 @@ keywords:
   - single-cell tracking
   - closed-loop control
   - Cellpose
+references:
+  - type: data
+    title: "A platform for automated training of mammalian cell physiology"
+    authors:
+      - given-names: Patrick
+        family-names: Erickson
+        orcid: "https://orcid.org/0000-0003-1303-3701"
+    year: 2026
+    publisher:
+      name: "BioImage Archive"
+    doi: "10.6019/S-BIAD4517"
+    url: "https://doi.org/10.6019/S-BIAD4517"
+    license: CC0-1.0
 preferred-citation:
   type: article
   title: "A platform for automated training of mammalian cell physiology"

@@ -12,9 +12,12 @@ This bundle ships inside the analysis repository, at `supplement/`, so it
 arrives with the code that produced it — no separate download, and the version
 of the data always matches the version of the analysis scripts beside it.
 
-The raw microscope frames (~100 GB) are not redistributed. **Everything in the
-manuscript downstream of segmentation can still be reproduced from this
-bundle** — see [Reproducing the analyses](#reproducing-the-analyses).
+The raw microscope frames (~60 GB) are archived separately in the BioImage
+Archive, accession S-BIAD4517, <https://doi.org/10.6019/S-BIAD4517>, together
+with a copy of the tables and masks in this bundle. The archived data is
+released under CC0. **Everything in the manuscript downstream of segmentation
+can be reproduced from this bundle without the raw frames** — see
+[Reproducing the analyses](#reproducing-the-analyses).
 
 ---
 
@@ -138,8 +141,8 @@ lossy by construction, since it maps many cell IDs onto a repeating palette.
    (`metadata.json → f0_baseline_frames`); `dF/F0 = (F − F₀)/F₀` → `*_dff.csv`.
 
 Step 3 is the reason this bundle ships corrected values rather than only raw
-ones: reproducing it requires the raw frames, which are too large to
-redistribute.
+ones: reproducing it requires the raw frames, which are too large to host in
+this repository (see <https://doi.org/10.6019/S-BIAD4517>).
 
 ## Reproducing the analyses
 
@@ -179,9 +182,8 @@ matching train-1 pulse before any analysis runs (145–146 of 553 frames per
 chamber); see `common/cadence.py`. Pass `thin_cadence=False` to `load_state`
 for the full recording.
 
-**Not reproducible from this bundle** (requires the raw frames): the
-frame-sharpness panel of the responder diagnostic. Segmentation and tracking
-themselves likewise cannot be re-run.
+**Not reproducible from this bundle:** segmentation, tracking and background
+correction, which require the raw frames from the BioImage Archive.
 
 ## Notes
 

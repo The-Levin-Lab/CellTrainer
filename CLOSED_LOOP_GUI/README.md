@@ -186,7 +186,8 @@ shows decisions, acid pulses and `NN`/`AN`/`NA`/`AA` switching.
 (it embeds the resolved `global_path` and the ONIX endpoint) — do not commit it.
 `pipeline.pid` sits next to it while a pipeline started from the GUI is running.
 Acquired frames, masks, logs, and telemetry CSVs are written under `global_path`
-and are not redistributed.
+and are not tracked in git. The published NRK recordings are in the BioImage
+Archive (<https://doi.org/10.6019/S-BIAD4517>).
 
 ## Notes
 
