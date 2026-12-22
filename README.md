@@ -1,5 +1,11 @@
 # Cell Trainer
 
+[![Release](https://img.shields.io/badge/release-preprint--v2-blue)](https://github.com/The-Levin-Lab/CellTrainer/releases/tag/preprint-v2)
+[![bioRxiv](https://img.shields.io/badge/bioRxiv-10.64898%2F2026.08.13.744473-b31b1b)](https://doi.org/10.64898/2026.08.13.744473)
+[![Data](https://img.shields.io/badge/data-S--BIAD4517-008080)](https://doi.org/10.6019/S-BIAD4517)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)](#installation)
+[![License](https://img.shields.io/badge/license-academic%20use%20only-lightgrey)](LICENSE)
+
 Segmentation, single-cell tracking, fluorescence extraction, and downstream
 statistical/figure analysis for time-lapse fluorescence microscopy of cultured
 cells under repeated stimulation.
